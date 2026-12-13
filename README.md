@@ -5,6 +5,7 @@ IA TECHNOLOGY's responsive IPTV-style web player and official broadcaster direct
 ## Features
 - Responsive desktop and mobile interface
 - M3U playlist parser and direct HLS playback (where the broadcaster permits browser playback)
+- Expanded Indian TV directory: Doordarshan, DD News/DD National/DD India/DD Sports, Sansad TV, selected Indian news-channel live directories, and licensed TV/OTT services (JioTV, JioHotstar, ZEE5, Sony LIV, Tata Play, Airtel Xstream Play, YuppTV)
 - Official broadcaster directory: opens the broadcaster's own live page instead of copying or re-streaming its video
 - Search, category labels, favourites saved on this device
 - Installable PWA manifest and basic offline shell cache
@@ -26,7 +27,7 @@ Edit `index.m3u`:
 https://your-authorized-provider.example/live/channel.m3u8
 ```
 
-Only add streams you own or have explicit permission to use and redistribute. A publicly accessible URL or a community playlist is not proof of a redistribution licence. The starter playlist intentionally contains no unverified direct channel streams.
+Only add streams you own or have explicit permission to use and redistribute. A publicly accessible URL or a community playlist is not proof of a redistribution licence. The starter playlist intentionally contains no unverified direct channel streams. The directory contains official portals and licensed platform links, not a claim that every Indian TV channel is freely streamable or included in every subscription.
 
 ## Run and deploy
 Serve the repository with a static web server; do not open `index.html` directly as a `file://` URL because browsers block local fetches. GitHub Actions is configured in `.github/workflows/deploy-pages.yml`. In GitHub, open **Settings → Pages** and select **GitHub Actions** as the build and deployment source if it is not already selected. The first deployment then runs from the workflow.

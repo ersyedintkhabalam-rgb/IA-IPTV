@@ -175,7 +175,7 @@ private fun IATvScreen() {
     fun setPlayerFullscreen(enabled: Boolean) {
         val activity = context as? ComponentActivity ?: return
         fullscreen = enabled
-        activity.requestedOrientation = if (enabled) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity.requestedOrientation = if (enabled) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         if (enabled) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
     }

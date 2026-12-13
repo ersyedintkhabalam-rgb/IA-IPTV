@@ -26,7 +26,10 @@ android {
             isShrinkResources = false
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    defaultConfig {
+        buildConfigField("String", "IA_TV_API_BASE_URL", "\"${project.findProperty("IA_TV_API_BASE_URL") ?: ""}\"")
+    }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.00")

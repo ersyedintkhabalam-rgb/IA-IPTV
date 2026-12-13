@@ -114,11 +114,13 @@ private fun IATvScreen() {
     val player = remember { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
 
     fun play(video: CatalogueVideo) {
+        val resumePosition = if (continueId == video.identifier) continuePositionMs else 0L
         selected = video; detailsVideo = null; playing = true
         continueId = video.identifier
+        continuePositionMs = resumePosition
         preferences.edit().putString("continue_id", video.identifier).apply()
         player.setMediaItem(MediaItem.fromUri(video.url)); player.prepare()
-        if (continueId == video.identifier && continuePositionMs > 0L) player.seekTo(continuePositionMs)
+        if (resumePosition > 0L) player.seekTo(resumePosition)
         player.playWhenReady = true
         message = "Loading " + video.title
     }

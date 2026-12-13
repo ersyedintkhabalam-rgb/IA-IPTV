@@ -172,7 +172,7 @@ private fun IATvScreen() {
                     )
                     Button(onClick = { if (youtubeSearch.isNotBlank()) search = youtubeSearch }) { Text("SEARCH") }
                 }
-                Text("Official YouTube results open and play in this screen when the uploader allows embedding and playback. Some videos may be unavailable, restricted or removed. Downloads are controlled by YouTube; IA TV does not extract video files.",
+                Text("Official YouTube search and playback stay inside the YouTube player in IA TV when the uploader allows embedding. YouTube videos cannot be exported to Gallery by IA TV; use YouTube's own offline feature where available. IA TV Gallery downloads are only for separately licensed direct video files.",
                     color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                 key(search, tab) {
                     AndroidView(
@@ -297,7 +297,7 @@ private fun IATvScreen() {
                     TextButton(onClick = { downloads = queryIATvDownloads(context) }) { Text("Refresh") }
                 }
                 Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Import video from phone") }
-                if (downloads.isEmpty()) Text("Your IA TV downloads will appear here. Download a permitted movie from Movies first.", color = MUTED, modifier = Modifier.padding(18.dp))
+                if (downloads.isEmpty()) Text("Permitted direct video downloads are saved to your phone in Movies/IA TV and should appear in Gallery/Photos. YouTube offline videos remain inside YouTube.", color = MUTED, modifier = Modifier.padding(18.dp))
                 androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
                     items(downloads.size) { index ->
                         val item = downloads[index]
@@ -309,7 +309,7 @@ private fun IATvScreen() {
                                     LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                                     Text(if (item.total > 0L) "${(percent * 100).toInt()}% • ${item.downloaded / 1048576} / ${item.total / 1048576} MB" else "Preparing download...", color = MUTED, fontSize = 11.sp)
                                 } else if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
-                                    Text("Downloaded • Available offline", color = Color(0xFF63D99B), fontSize = 11.sp)
+                                    Text("Downloaded • Saved in Movies/IA TV • visible in Gallery/Photos", color = Color(0xFF63D99B), fontSize = 11.sp)
                                 } else {
                                     Text("Download failed or stopped. Remove and retry from the movie page.", color = Color(0xFFFF8A80), fontSize = 11.sp)
                                 }
@@ -368,7 +368,7 @@ private fun IATvScreen() {
                     }
                 }
             }
-            if (!playing) Text("Public-domain / authorized videos only.", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(8.dp))
+            if (!playing) Text("Licensed direct downloads → Movies/IA TV → Gallery. YouTube downloads remain controlled by YouTube.", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(8.dp))
         }
     }
 }

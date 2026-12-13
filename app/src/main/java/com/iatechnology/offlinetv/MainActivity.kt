@@ -147,18 +147,55 @@ private fun IATvScreen() {
                 Text(message, color = MUTED, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
             } else if (tab == "Live TV") {
                 Text("LIVE TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
-                OutlinedTextField(value = playlist, onValueChange = { playlist = it }, label = { Text("Authorized M3U playlist HTTPS URL") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-                Button(onClick = {
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { URL(playlist).readText().let(::parseM3u) } }
-                        result.onSuccess { channels = it; message = it.size.toString() + " channels loaded." }.onFailure { message = "Playlist load failed." }
+                Text("Official broadcaster pages", color = GOLD, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
+                val officialPages = listOf(
+                    "Prasar Bharati — DD Live TV" to "https://prasarbharati.gov.in/en/live-tv/",
+                    "WAVES — Doordarshan & regional services" to "https://prasarbharati.gov.in/en/waves/",
+                    "DD Channels — official directory" to "https://prasarbharati.gov.in/en/dd-channels/",
+                    "DD Free Dish — free-to-air information" to "https://prasarbharati.gov.in/en/free-dish/",
+                    "Sansad TV" to "https://sansadtv.nic.in/",
+                    "Al Jazeera English Live" to "https://www.aljazeera.com/video/live/",
+                    "NASA Live / NASA+" to "https://www.nasa.gov/live/",
+                    "JioTV — access subject to eligibility" to "https://www.jiotv.com/",
+                    "JioHotstar — access subject to plan" to "https://www.jiohotstar.com/",
+                    "ZEE5 — access subject to plan" to "https://www.zee5.com/",
+                    "Sony LIV — access subject to plan" to "https://www.sonyliv.com/"
+                )
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(officialPages.size) { i ->
+                        val item = officialPages[i]
+                        Text(item.first + "  ↗", color = Color.White, modifier = Modifier.fillMaxWidth().clickable {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.second))) }
+                                .onFailure { message = "Could not open broadcaster page." }
+                        }.padding(horizontal = 16.dp, vertical = 11.dp))
+                        Divider(color = Color(0xFF263249))
                     }
-                }, enabled = online && playlist.startsWith("https://"), modifier = Modifier.padding(16.dp)) { Text("Load channels") }
-                androidx.compose.foundation.lazy.LazyColumn { items(channels.size) { i ->
-                    Text(channels[i].name, color = Color.White, modifier = Modifier.fillMaxWidth().clickable {
-                        val channel = channels[i]; play(CatalogueVideo(channel.name, channel.url, channel.url))
-                    }.padding(16.dp))
-                } }
+                    item {
+                        Text("YOUR AUTHORIZED M3U PLAYLIST", color = GOLD, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                        OutlinedTextField(value = playlist, onValueChange = { playlist = it }, label = { Text("Authorized M3U playlist HTTPS URL") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        Button(onClick = {
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching {
+                                    val connection = URL(playlist).openConnection() as HttpURLConnection
+                                    connection.connectTimeout = 10000
+                                    connection.readTimeout = 15000
+                                    try {
+                                        require(connection.responseCode in 200..299) { "HTTP " + connection.responseCode }
+                                        connection.inputStream.bufferedReader().use { it.readText() }.let(::parseM3u)
+                                    } finally { connection.disconnect() }
+                                } }
+                                result.onSuccess { channels = it; message = it.size.toString() + " authorized playlist channels loaded." }
+                                    .onFailure { message = "Playlist load failed: " + (it.message ?: "Check the URL.") }
+                            }
+                        }, enabled = online && playlist.startsWith("https://"), modifier = Modifier.padding(16.dp)) { Text("Load channels") }
+                        Text(message, color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                    items(channels.size) { i ->
+                        Text(channels[i].name, color = Color.White, modifier = Modifier.fillMaxWidth().clickable {
+                            val channel = channels[i]; play(CatalogueVideo(channel.name, channel.url, channel.url))
+                        }.padding(16.dp))
+                    }
+                }
             } else if (tab == "Offline") {
                 Text("OFFLINE VIDEOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(16.dp))
                 Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Choose video from phone") }
@@ -203,16 +240,23 @@ private fun IATvScreen() {
 }
 
 private suspend fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> = coroutineScope {
-    val query = if (type == "Web Series") "mediatype:movies AND licenseurl:*publicdomain* AND (title:episode OR title:series OR title:season OR title:serial)" else "mediatype:movies AND licenseurl:*publicdomain*"
-    val endpoint = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) + "&fl[]=identifier&fl[]=title&fl[]=year&rows=50&page=1&output=json&sort[]=downloads+desc"
+    // Search broadly, then require an explicit public-domain or Creative Commons licence in metadata.
+    val query = if (type == "Web Series") "mediatype:movies AND (title:episode OR title:series OR title:season OR title:serial)" else "mediatype:movies"
+    val endpoint = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) + "&fl[]=identifier&fl[]=title&fl[]=year&rows=100&page=1&output=json&sort[]=downloads+desc"
     val docs = JSONObject(httpGet(endpoint)).getJSONObject("response").getJSONArray("docs")
     (0 until docs.length()).map { docs.getJSONObject(it) }.map { doc -> async(Dispatchers.IO) {
         runCatching {
             val id = doc.optString("identifier")
             if (id.isBlank()) return@runCatching null
             val meta = JSONObject(httpGet("https://archive.org/metadata/" + Uri.encode(id)))
-            val license = meta.optJSONObject("metadata")?.optString("licenseurl").orEmpty()
-            if (license.isNotBlank() && !license.contains("publicdomain", true) && !license.contains("creativecommons", true)) return@runCatching null
+            val metadata = meta.optJSONObject("metadata") ?: return@runCatching null
+            val license = metadata.optString("licenseurl").trim()
+            if (license.isBlank() || (!license.contains("publicdomain", true) && !license.contains("creativecommons.org", true))) return@runCatching null
+            if (type == "Web Series") {
+                val title = doc.optString("title", id)
+                if (!title.contains("episode", true) && !title.contains("series", true) &&
+                    !title.contains("season", true) && !title.contains("serial", true)) return@runCatching null
+            }
             val files = meta.optJSONArray("files") ?: return@runCatching null
             var chosen = ""
             for (j in 0 until files.length()) {

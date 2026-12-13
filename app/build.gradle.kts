@@ -20,7 +20,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    buildTypes {\n        getByName("release") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }\n    }\n    buildFeatures { compose = true }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }\n    buildFeatures { compose = true }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.00")

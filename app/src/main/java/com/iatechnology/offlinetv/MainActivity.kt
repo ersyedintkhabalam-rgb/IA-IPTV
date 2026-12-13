@@ -81,7 +81,7 @@ private fun OfflineTvScreen() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("IA OFFLINE TV", style = MaterialTheme.typography.headlineMedium)
+            Text("IA TV", style = MaterialTheme.typography.headlineMedium)
             Text(if (online) "Internet: Connected • Live TV available" else "Internet: Offline • Downloaded videos only",
                 color = if (online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             Text("Now playing: $selectedTitle", style = MaterialTheme.typography.titleMedium)

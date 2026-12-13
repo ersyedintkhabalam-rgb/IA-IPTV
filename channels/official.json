@@ -10,5 +10,35 @@
     "group": "Science & Space",
     "url": "https://www.nasa.gov/live/",
     "description": "NASA's official live programming and viewing options."
+  },
+  {
+    "name": "Prasar Bharati — Live TV (DD National, News, Sports & regional)",
+    "group": "India · Free public TV",
+    "url": "https://prasarbharati.gov.in/en/live-tv/",
+    "description": "Official Doordarshan live TV portal. Channel availability depends on the portal."
+  },
+  {
+    "name": "WAVES by Prasar Bharati",
+    "group": "India · Free public TV & radio",
+    "url": "https://prasarbharati.gov.in/en/waves/",
+    "description": "Official OTT service listing Live TV/Radio, including Doordarshan and regional services."
+  },
+  {
+    "name": "DD Channels — Official channel list",
+    "group": "India · Doordarshan directory",
+    "url": "https://prasarbharati.gov.in/en/dd-channels/",
+    "description": "Official list of national, regional and international DD channels."
+  },
+  {
+    "name": "DD Free Dish — Official free-to-air channel platform",
+    "group": "India · Free-to-air directory",
+    "url": "https://prasarbharati.gov.in/en/free-dish/",
+    "description": "Official Prasar Bharati information about DD Free Dish and its free-to-air channel bouquet."
+  },
+  {
+    "name": "Indian TV channel directory (324 channels)",
+    "group": "India · Channel catalogue",
+    "url": "https://www.ndtv.co.in/hi/channels/",
+    "description": "Third-party reference catalogue of Indian channels across languages and categories; not a stream provider."
   }
 ]

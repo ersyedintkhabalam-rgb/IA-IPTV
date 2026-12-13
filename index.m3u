@@ -1,0 +1,6 @@
+#EXTM3U
+# IA IPTV playlist
+# Add only stream URLs you own or are explicitly authorized to use.
+# Format:
+#EXTINF:-1 tvg-name="Channel Name" group-title="News",Channel Name
+#https://authorized-broadcaster.example/live/channel/index.m3u8

@@ -475,9 +475,11 @@ private fun httpGet(address: String): String {
     } finally { connection.disconnect() }
 }
 private fun enqueueDownload(context: Context, video: CatalogueVideo): Long {
+    val path = video.url.substringBefore("?").lowercase()
+    val extension = if (path.endsWith(".webm")) ".webm" else ".mp4"
     val request = DownloadManager.Request(Uri.parse(video.url)).setTitle(video.title).setDescription("IA TV • Authorized free video")
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "IA TV/" + safeFileName(video.title) + ".mp4")
+        .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "IA TV/" + safeFileName(video.title) + extension)
         .setAllowedOverMetered(true).setAllowedOverRoaming(false)
     return (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
 }

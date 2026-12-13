@@ -19,6 +19,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -65,6 +68,9 @@ private val MUTED = Color(0xFFAAB3C7)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = android.graphics.Color.rgb(8, 11, 22)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 11, 22)
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = GOLD, background = BG, surface = CARD)) { IATvScreen() } }
     }
 }
@@ -144,12 +150,12 @@ private fun IATvScreen() {
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Home", "Movies", "Web Series", "YouTube", "Sources", "Live TV", "Downloads").forEach { label ->
                     FilterChip(selected = tab == label, onClick = {
                         tab = label; playing = false
                         if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
-                    }, label = { Text(label, fontSize = 9.sp) })
+                    }, label = { Text(label, fontSize = 11.sp, maxLines = 1) })
                 }
             }
             if (playing) {
@@ -328,25 +334,25 @@ private fun IATvScreen() {
                 }
             } else {
                 if (tab == "Home" && search.isBlank()) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).background(
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(188.dp).background(
                         Brush.linearGradient(listOf(Color(0xFF48235D), Color(0xFF17465A), Color(0xFF11182D))), RoundedCornerShape(24.dp)
                     ).padding(20.dp), contentAlignment = Alignment.BottomStart) {
                         Column {
-                            Text("YOUR ENTERTAINMENT HUB", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("Movies. Series. More.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                            Text("Discover free-to-watch titles", color = Color.White, fontSize = 12.sp)
+                            Text("IA TV ORIGINAL EXPERIENCE", color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("Your world of\nentertainment.", color = Color.White, fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.Black)
+                            Text("Movies  •  Series  •  Live TV", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
                         }
                     }
                 }
                 if (tab != "Web Series") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("All free films", "Bollywood", "Hollywood Hindi", "South Hindi").forEach { item ->
-                            FilterChip(selected = category == item, onClick = { category = item; load("Movies") }, label = { Text(item, fontSize = 9.sp) })
+                            FilterChip(selected = category == item, onClick = { category = item; load("Movies") }, label = { Text(item, fontSize = 11.sp, maxLines = 1) })
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (tab == "Web Series") "FREE WEB SERIES" else category.uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(if (tab == "Web Series") "WEB SERIES" else if (tab == "Home") "EXPLORE FREE ENTERTAINMENT" else category.uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { load(if (tab == "Web Series") "Web Series" else "Movies") }, enabled = online && !loading) { Text("Refresh") }
                 }
                 Text(message, color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp))
@@ -354,10 +360,10 @@ private fun IATvScreen() {
                 if (visible.isEmpty() && !loading) Text("No playable titles found right now. Check internet and tap Refresh.", color = MUTED, modifier = Modifier.padding(20.dp))
                 LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(visible) { video ->
-                        Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth()) {
+                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth()) {
                             Column {
-                                AsyncImage(model = video.poster, contentDescription = video.title, modifier = Modifier.fillMaxWidth().height(165.dp).clickable { play(video) }, contentScale = ContentScale.Crop)
-                                Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(8.dp))
+                                Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF242B40))) { AsyncImage(model = video.poster, contentDescription = video.title, modifier = Modifier.fillMaxSize().clickable { play(video) }, contentScale = ContentScale.Crop) }
+                                Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp))
                                 Text(video.year.ifBlank { "FREE TO WATCH" }, color = MUTED, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp))
                                 Row(Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Button(onClick = { play(video) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("▶ Play", fontSize = 10.sp) }
@@ -368,7 +374,7 @@ private fun IATvScreen() {
                     }
                 }
             }
-            if (!playing) Text("Licensed direct downloads → Movies/IA TV → Gallery. YouTube downloads remain controlled by YouTube.", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(8.dp))
+            if (!playing) Text("FREE & LICENSED TITLES  •  IA TV", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
 }

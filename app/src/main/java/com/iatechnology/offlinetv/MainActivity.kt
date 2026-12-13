@@ -140,7 +140,7 @@ private fun IATvScreen() {
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                listOf("Home", "Movies", "Web Series", "Live TV", "Downloads").forEach { label ->
+                listOf("Home", "Movies", "Web Series", "Sources", "Live TV", "Downloads").forEach { label ->
                     FilterChip(selected = tab == label, onClick = {
                         tab = label; playing = false
                         if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
@@ -155,6 +155,35 @@ private fun IATvScreen() {
                 AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 Text(message, color = MUTED, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+            } else if (tab == "Sources") {
+                Text("AUTHORISED WATCH SOURCES", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                Text("IA TV links to official services. Free titles and playback depend on each provider, region and its terms.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                val sources = listOf(
+                    Triple("Internet Archive", "Public-domain / Creative Commons videos; IA TV checks metadata and direct MP4 availability.", "https://archive.org/details/movies"),
+                    Triple("YouTube", "Search official movie channels and free-to-watch uploads. Playback is handled by YouTube.", "https://www.youtube.com/results?search_query=official+free+full+movies"),
+                    Triple("WAVES by Prasar Bharati", "Indian public broadcaster's digital platform; availability varies by title.", "https://wavespb.com/"),
+                    Triple("MX Player", "Official movies and series service; catalogue and region availability may vary.", "https://www.mxplayer.in/"),
+                    Triple("Plex", "Free ad-supported and personal-media options where available.", "https://www.plex.tv/watch-free/"),
+                    Triple("Dailymotion", "Use official rights-holder channels; not every upload is authorised.", "https://www.dailymotion.com/")
+                )
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
+                    items(sources.size) { i ->
+                        val source = sources[i]
+                        Card(colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.third))) }
+                                .onFailure { message = "Could not open provider." }
+                        }) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(source.first + "  ↗", color = GOLD, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(source.second, color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+                            }
+                        }
+                    }
+                    item {
+                        Text("IMPORTANT", color = GOLD, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                        Text("Netflix, Prime Video, JioHotstar and other paid OTT services require their own authorised app/account or subscription. IA TV cannot copy their protected streams. Unknown third-party movie-server links are not automatically trusted or scraped.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                }
             } else if (tab == "Live TV") {
                 Text("LIVE TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
                 Text("Official broadcaster pages", color = GOLD, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))

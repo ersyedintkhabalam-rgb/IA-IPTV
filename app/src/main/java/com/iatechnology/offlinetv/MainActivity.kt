@@ -158,6 +158,21 @@ private fun IATvScreen() {
             } else if (tab == "Sources") {
                 Text("AUTHORISED WATCH SOURCES", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
                 Text("IA TV links to official services. Free titles and playback depend on each provider, region and its terms.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                Button(
+                    onClick = {
+                        category = "All free films"
+                        tab = "Movies"
+                        load("Movies")
+                    },
+                    enabled = online && !loading,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(if (loading) "SCANNING..." else "AUTO-SCAN AUTHORISED FREE MOVIES")
+                }
+                Text(
+                    "Auto-scan currently verifies public-domain / Creative Commons licence metadata and direct MP4 availability on Internet Archive. Other services are opened through their official apps or websites; IA TV does not scrape unknown or unauthorised servers.",
+                    color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
                 val sources = listOf(
                     Triple("Internet Archive", "Public-domain / Creative Commons videos; IA TV checks metadata and direct MP4 availability.", "https://archive.org/details/movies"),
                     Triple("YouTube", "Search official movie channels and free-to-watch uploads. Playback is handled by YouTube.", "https://www.youtube.com/results?search_query=official+free+full+movies"),

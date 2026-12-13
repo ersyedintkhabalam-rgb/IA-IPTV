@@ -2,6 +2,7 @@ package com.iatechnology.offlinetv
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -15,13 +16,16 @@ import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -43,6 +47,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -95,8 +100,12 @@ private fun IATvScreen() {
     val watchlistIds = remember { mutableStateListOf<String>().apply { addAll(preferences.getStringSet("watchlist_ids", emptySet()) ?: emptySet()) } }
     var continueId by remember { mutableStateOf(preferences.getString("continue_id", null)) }
     var playing by remember { mutableStateOf(false) }
+    var fullscreen by remember { mutableStateOf(false) }
+    var qualityMenu by remember { mutableStateOf(false) }
+    var quality by remember { mutableStateOf("Auto") }
+    val trackSelector = remember { DefaultTrackSelector(context) }
     var downloads by remember { mutableStateOf(emptyList<DownloadEntry>()) }
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val player = remember { ExoPlayer.Builder(context).setTrackSelector(trackSelector).build() }
 
     fun play(video: CatalogueVideo) {
         selected = video; detailsVideo = null; playing = true
@@ -144,8 +153,18 @@ private fun IATvScreen() {
     }
     val visible = videos.filter { it.title.contains(search, true) && (tab != "My List" || watchlistIds.contains(it.identifier)) }
 
+    fun setPlayerFullscreen(enabled: Boolean) {
+        val activity = context as? ComponentActivity ?: return
+        fullscreen = enabled
+        activity.requestedOrientation = if (enabled) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        if (enabled) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+    BackHandler(enabled = fullscreen) { setPlayerFullscreen(false) }
+
     Surface(Modifier.fillMaxSize(), color = BG) {
-        Column(Modifier.fillMaxSize()) {
+        val homeScroll = !playing && detailsVideo == null && tab in listOf("Home", "Movies", "Web Series", "My List")
+        Column(if (homeScroll) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("IA TECHNOLOGY", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -165,13 +184,27 @@ private fun IATvScreen() {
                 }
             }
             if (playing) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { player.pause(); playing = false }) { Text("‹ BACK") }
-                    Text(selected?.title ?: "Video Player", color = Color.White, maxLines = 1, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (fullscreen) setPlayerFullscreen(false); player.pause(); playing = false }) { Text("‹ BACK") }
+                    Text(selected?.title ?: "Video Player", color = Color.White, maxLines = 1, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { qualityMenu = true }) { Text("⚙ $quality") }
+                        DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+                            listOf("Auto" to (Int.MAX_VALUE to Int.MAX_VALUE), "1080p" to (1920 to 1080), "720p" to (1280 to 720), "480p" to (854 to 480), "360p" to (640 to 360)).forEach { option ->
+                                DropdownMenuItem(text = { Text(option.first) }, onClick = {
+                                    quality = option.first
+                                    trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(option.second.first, option.second.second))
+                                    qualityMenu = false
+                                })
+                            }
+                        }
+                    }
+                    TextButton(onClick = { setPlayerFullscreen(!fullscreen) }) { Text(if (fullscreen) "EXIT" else "FULL") }
                 }
-                AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
-                    update = { it.player = player }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                Text(message, color = MUTED, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+                AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true; resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT } },
+                    update = { it.player = player }, modifier = if (fullscreen) Modifier.fillMaxSize().weight(1f) else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                Text("Quality selection works when the source provides multiple video renditions.", color = MUTED, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 10.sp)
+                Text(message, color = MUTED, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), fontSize = 12.sp)
             } else if (detailsVideo != null) {
                 val detail = detailsVideo!!
                 TextButton(onClick = { detailsVideo = null }, modifier = Modifier.padding(start = 8.dp)) { Text("‹ BACK TO IA TV") }
@@ -466,18 +499,14 @@ private fun IATvScreen() {
                         }
                     }
                 }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(visible) { video ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    visible.chunked(2).forEach { rowVideos ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowVideos.forEach { video ->
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = CARD),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f)
                         ) {
                             Column {
                                 Box(
@@ -533,6 +562,9 @@ private fun IATvScreen() {
                                     ) { Text("↓ Save", fontSize = 10.sp, maxLines = 1) }
                                 }
                             }
+                        }
+                            }
+                            if (rowVideos.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }

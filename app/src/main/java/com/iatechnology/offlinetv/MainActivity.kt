@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -65,7 +66,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 data class TvChannel(val name: String, val url: String)
-data class CatalogueVideo(val title: String, val identifier: String, val url: String, val year: String = "", val poster: String = "")
+data class CatalogueVideo(val title: String, val identifier: String, val url: String, val year: String = "", val poster: String = "", val popularity: Int = 0)
 data class DownloadEntry(val id: Long, val title: String, val status: Int, val downloaded: Long, val total: Long, val uri: Uri?)
 
 private val BG = Color(0xFF080B16)
@@ -102,6 +103,8 @@ private fun IATvScreen() {
     val preferences = remember { context.getSharedPreferences("ia_tv_user_data", Context.MODE_PRIVATE) }
     val watchlistIds = remember { mutableStateListOf<String>().apply { addAll(preferences.getStringSet("watchlist_ids", emptySet()) ?: emptySet()) } }
     var continueId by remember { mutableStateOf(preferences.getString("continue_id", null)) }
+    var continuePositionMs by remember { mutableLongStateOf(preferences.getLong("continue_position_ms", 0L)) }
+    var subtitlesEnabled by remember { mutableStateOf(true) }
     var playing by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     var qualityMenu by remember { mutableStateOf(false) }
@@ -114,7 +117,9 @@ private fun IATvScreen() {
         selected = video; detailsVideo = null; playing = true
         continueId = video.identifier
         preferences.edit().putString("continue_id", video.identifier).apply()
-        player.setMediaItem(MediaItem.fromUri(video.url)); player.prepare(); player.playWhenReady = true
+        player.setMediaItem(MediaItem.fromUri(video.url)); player.prepare()
+        if (continueId == video.identifier && continuePositionMs > 0L) player.seekTo(continuePositionMs)
+        player.playWhenReady = true
         message = "Loading " + video.title
     }
     fun load(type: String) {
@@ -136,7 +141,16 @@ private fun IATvScreen() {
         cm.registerDefaultNetworkCallback(callback)
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) { message = "Video source unavailable. Try another title." }
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) message = "Now playing: " + (selected?.title ?: "Video") }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) message = "Now playing: " + (selected?.title ?: "Video")
+                if (state == Player.STATE_ENDED) { preferences.edit().remove("continue_position_ms").apply(); continuePositionMs = 0L }
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying && selected != null && player.currentPosition > 0L) {
+                    continuePositionMs = player.currentPosition
+                    preferences.edit().putLong("continue_position_ms", continuePositionMs).apply()
+                }
+            }
         }
         player.addListener(listener)
         onDispose { cm.unregisterNetworkCallback(callback); player.removeListener(listener); player.release() }
@@ -204,7 +218,7 @@ private fun IATvScreen() {
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Home", "Movies", "Web Series", "Live TV", "My List", "YouTube", "Sources", "Downloads").forEach { label ->
+                listOf("Home", "Movies", "Web Series", "TV Shows", "Sports", "Live TV", "My List", "YouTube", "Sources", "Downloads").forEach { label ->
                     FilterChip(selected = tab == label, onClick = {
                         tab = label; playing = false
                         if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
@@ -227,6 +241,10 @@ private fun IATvScreen() {
                             }
                         }
                     }
+                    TextButton(onClick = {
+                        subtitlesEnabled = !subtitlesEnabled
+                        trackSelector.setParameters(trackSelector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled))
+                    }) { Text(if (subtitlesEnabled) "CC ON" else "CC OFF") }
                     TextButton(onClick = { setPlayerFullscreen(!fullscreen) }) { Text(if (fullscreen) "EXIT" else "FULL") }
                 }
                 AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true; resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT } },
@@ -328,6 +346,53 @@ private fun IATvScreen() {
                     item {
                         Text("IMPORTANT", color = GOLD, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                         Text("Netflix, Prime Video, JioHotstar and other paid OTT services require their own authorised app/account or subscription. IA TV cannot copy protected streams. Unknown third-party movie-server links are not automatically trusted or scraped. YouTube search and playback remain inside the YouTube web player; downloads follow YouTube controls.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                }
+            } else if (tab == "TV Shows") {
+                Text("TV SHOWS & SERIES", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                Text("Official free and broadcaster catalogues. Availability varies by country and provider.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                val showSources = listOf(
+                    "WAVES — Doordarshan programmes" to "https://www.wavespb.com/",
+                    "Prasar Bharati — DD archives & shows" to "https://prasarbharati.gov.in/en/",
+                    "Plex — Free TV & series catalogue" to "https://watch.plex.tv/",
+                    "Internet Archive — Public-domain video" to "https://archive.org/details/movies"
+                )
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
+                    items(showSources.size) { i ->
+                        val source = showSources[i]
+                        Card(colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.second))) }
+                                .onFailure { message = "Could not open official provider." }
+                        }) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(source.first + "  ↗", color = GOLD, fontWeight = FontWeight.Bold)
+                                Text("Open provider catalogue", color = MUTED, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            } else if (tab == "Sports") {
+                Text("SPORTS", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                Text("Official sports video and live coverage links. Match availability is controlled by rights holders.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                val sportsSources = listOf(
+                    "FIFA+" to "https://www.plus.fifa.com/",
+                    "Olympics — Official video" to "https://olympics.com/en/video",
+                    "ICC — Official cricket" to "https://www.icc-cricket.com/",
+                    "Red Bull TV — Sports & events" to "https://www.redbull.com/int-en/tv",
+                    "NASA Live — Space events" to "https://www.nasa.gov/live/"
+                )
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
+                    items(sportsSources.size) { i ->
+                        val source = sportsSources[i]
+                        Card(colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.second))) }
+                                .onFailure { message = "Could not open official sports provider." }
+                        }) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(source.first + "  ↗", color = GOLD, fontWeight = FontWeight.Bold)
+                                Text("Official sports destination • rights and region restrictions may apply", color = MUTED, fontSize = 11.sp)
+                            }
+                        }
                     }
                 }
             } else if (tab == "Live TV") {
@@ -528,34 +593,9 @@ private fun IATvScreen() {
                     }
                 }
                 if (tab == "Home") {
-                    Text("RECOMMENDED FOR YOU", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp,
-                        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        visible.forEach { video ->
-                            Card(
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = CARD),
-                                modifier = Modifier.width(148.dp).clickable { detailsVideo = video }
-                            ) {
-                                Box(Modifier.fillMaxWidth().aspectRatio(0.68f).background(Color(0xFF202B42))) {
-                                    if (video.poster.isNotBlank()) AsyncImage(
-                                        model = video.poster, contentDescription = video.title,
-                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-                                    )
-                                    Text("FREE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.align(Alignment.TopStart).padding(7.dp)
-                                            .background(Color(0xCC16865B), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
-                                }
-                                Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                    maxLines = 2, modifier = Modifier.padding(9.dp).heightIn(min = 34.dp))
-                                Text(video.year.ifBlank { "FREE TO WATCH" }, color = MUTED, fontSize = 9.sp,
-                                    modifier = Modifier.padding(start = 9.dp, bottom = 9.dp))
-                            }
-                        }
-                    }
+                    VideoRail("TRENDING", visible.sortedByDescending { it.popularity }.take(12), onSelect = { detailsVideo = it })
+                    VideoRail("POPULAR PICKS", visible.take(12), onSelect = { detailsVideo = it })
+                    VideoRail("NEW RELEASES", visible.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12), onSelect = { detailsVideo = it })
                     Text("EXPLORE MOVIES", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp,
                         modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 4.dp))
                 }
@@ -637,6 +677,42 @@ private fun IATvScreen() {
     }
 }
 
+
+@Composable
+private fun VideoRail(title: String, items: List<CatalogueVideo>, onSelect: (CatalogueVideo) -> Unit) {
+    if (items.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp,
+            modifier = Modifier.padding(start = 16.dp, bottom = 7.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            items.forEach { video ->
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = CARD),
+                    modifier = Modifier.width(132.dp).clickable { onSelect(video) }
+                ) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(0.70f).background(Color(0xFF202B42))) {
+                        if (video.poster.isNotBlank()) AsyncImage(
+                            model = video.poster, contentDescription = video.title,
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                        )
+                        Text("FREE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.TopStart).padding(7.dp)
+                                .background(Color(0xCC16865B), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
+                    }
+                    Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                        maxLines = 2, modifier = Modifier.padding(8.dp).heightIn(min = 32.dp))
+                    Text(video.year.ifBlank { "FREE TO WATCH" }, color = MUTED, fontSize = 9.sp,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+                }
+            }
+        }
+    }
+}
+
 private suspend fun fetchOwnerCatalogue(): List<CatalogueVideo> {
     val base = BuildConfig.IA_TV_API_BASE_URL.trim().trimEnd('/')
     if (base.isBlank()) return emptyList()
@@ -707,7 +783,7 @@ private suspend fun fetchArchiveCatalogue(type: String, category: String): List<
     }
     val seriesQuery = " AND (title:episode OR title:series OR title:season OR title:serial)"
     val query = "mediatype:movies" + if (type == "Web Series") seriesQuery else categoryQuery
-    val endpoint = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) + "&fl[]=identifier&fl[]=title&fl[]=year&rows=100&page=1&output=json&sort[]=downloads+desc"
+    val endpoint = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) + "&fl[]=identifier&fl[]=title&fl[]=year&fl[]=downloads&rows=100&page=1&output=json&sort[]=downloads+desc"
     val docs = JSONObject(httpGet(endpoint)).getJSONObject("response").getJSONArray("docs")
     (0 until docs.length()).map { docs.getJSONObject(it) }.map { doc -> async(Dispatchers.IO) {
         runCatching {
@@ -743,7 +819,7 @@ private suspend fun fetchArchiveCatalogue(type: String, category: String): List<
             if (chosen.isBlank()) return@runCatching null
             val encoded = chosen.split("/").joinToString("/") { Uri.encode(it) }
             CatalogueVideo(doc.optString("title", id), id, "https://archive.org/download/" + Uri.encode(id) + "/" + encoded,
-                doc.optString("year"), "https://archive.org/services/img/" + Uri.encode(id))
+                doc.optString("year"), "https://archive.org/services/img/" + Uri.encode(id), doc.optInt("downloads", 0))
         }.getOrNull()
     } }.awaitAll().filterNotNull().take(30)
 }

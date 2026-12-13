@@ -44,12 +44,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
 data class TvChannel(val name: String, val url: String)
 data class CatalogueVideo(val title: String, val identifier: String, val url: String, val year: String = "", val poster: String = "")
+data class DownloadEntry(val id: Long, val title: String, val status: Int, val downloaded: Long, val total: Long, val uri: Uri?)
 
 private val BG = Color(0xFF080B16)
 private val CARD = Color(0xFF171D2E)
@@ -78,6 +80,7 @@ private fun IATvScreen() {
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
     var selected by remember { mutableStateOf<CatalogueVideo?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var downloads by remember { mutableStateOf(emptyList<DownloadEntry>()) }
     val player = remember { ExoPlayer.Builder(context).build() }
 
     fun play(video: CatalogueVideo) {
@@ -110,6 +113,12 @@ private fun IATvScreen() {
         onDispose { cm.unregisterNetworkCallback(callback); player.removeListener(listener); player.release() }
     }
     LaunchedEffect(online) { if (online && videos.isEmpty()) load("Movies") }
+    LaunchedEffect(tab) {
+        while (tab == "Downloads") {
+            downloads = withContext(Dispatchers.IO) { queryIATvDownloads(context) }
+            delay(1000)
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -131,7 +140,7 @@ private fun IATvScreen() {
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                listOf("Home", "Movies", "Web Series", "Live TV", "Offline").forEach { label ->
+                listOf("Home", "Movies", "Web Series", "Live TV", "Downloads").forEach { label ->
                     FilterChip(selected = tab == label, onClick = {
                         tab = label; playing = false
                         if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
@@ -197,9 +206,41 @@ private fun IATvScreen() {
                         }.padding(16.dp))
                     }
                 }
-            } else if (tab == "Offline") {
-                Text("OFFLINE VIDEOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(16.dp))
-                Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Choose video from phone") }
+            } else if (tab == "Downloads") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("MY DOWNLOADS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { downloads = queryIATvDownloads(context) }) { Text("Refresh") }
+                }
+                Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Import video from phone") }
+                if (downloads.isEmpty()) Text("Your IA TV downloads will appear here. Download a permitted movie from Movies first.", color = MUTED, modifier = Modifier.padding(18.dp))
+                androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
+                    items(downloads.size) { index ->
+                        val item = downloads[index]
+                        Card(colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(item.title, color = Color.White, fontWeight = FontWeight.Bold)
+                                val percent = if (item.total > 0L) (item.downloaded.toFloat() / item.total.toFloat()).coerceIn(0f, 1f) else 0f
+                                if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PAUSED || item.status == DownloadManager.STATUS_PENDING) {
+                                    LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                                    Text(if (item.total > 0L) "${(percent * 100).toInt()}% • ${item.downloaded / 1048576} / ${item.total / 1048576} MB" else "Preparing download...", color = MUTED, fontSize = 11.sp)
+                                } else if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
+                                    Text("Downloaded • Available offline", color = Color(0xFF63D99B), fontSize = 11.sp)
+                                } else {
+                                    Text("Download failed or stopped. Remove and retry from the movie page.", color = Color(0xFFFF8A80), fontSize = 11.sp)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (item.status == DownloadManager.STATUS_SUCCESSFUL && item.uri != null) {
+                                        Button(onClick = { play(CatalogueVideo(item.title, "download-${item.id}", item.uri.toString())) }) { Text("▶ Play offline") }
+                                    }
+                                    OutlinedButton(onClick = {
+                                        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(item.id)
+                                        downloads = queryIATvDownloads(context)
+                                    }) { Text("Remove") }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 if (tab == "Home" && search.isBlank()) {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).background(
@@ -307,12 +348,32 @@ private fun httpGet(address: String): String {
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally { connection.disconnect() }
 }
-private fun enqueueDownload(context: Context, video: CatalogueVideo) {
-    val request = DownloadManager.Request(Uri.parse(video.url)).setTitle(video.title).setDescription("IA TV • Free public-domain video")
+private fun enqueueDownload(context: Context, video: CatalogueVideo): Long {
+    val request = DownloadManager.Request(Uri.parse(video.url)).setTitle(video.title).setDescription("IA TV • Authorized free video")
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "IA TV/" + safeFileName(video.title) + ".mp4")
         .setAllowedOverMetered(true).setAllowedOverRoaming(false)
-    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+    return (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+}
+private fun queryIATvDownloads(context: Context): List<DownloadEntry> {
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val cursor = manager.query(DownloadManager.Query()) ?: return emptyList()
+    return cursor.use { c ->
+        val result = mutableListOf<DownloadEntry>()
+        while (c.moveToNext()) {
+            val id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
+            val title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) ?: "IA TV video"
+            val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            val downloaded = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+            val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            val uri = if (status == DownloadManager.STATUS_SUCCESSFUL) manager.getUriForDownloadedFile(id) else null
+            val localUri = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)) ?: ""
+            if (localUri.contains("/IA%20TV/", true) || localUri.contains("/IA TV/", true)) {
+                result.add(DownloadEntry(id, title, status, downloaded, total, uri))
+            }
+        }
+        result.reversed()
+    }
 }
 private fun safeFileName(value: String) = value.replace(Regex("[^A-Za-z0-9._ -]"), "").trim().take(80).ifBlank { "IA-TV-video" }
 private fun parseM3u(content: String): List<TvChannel> {

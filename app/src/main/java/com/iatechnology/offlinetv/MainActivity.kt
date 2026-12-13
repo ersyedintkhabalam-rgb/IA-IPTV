@@ -11,6 +11,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -81,7 +87,31 @@ private fun OfflineTvScreen() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("IA TV", style = MaterialTheme.typography.headlineMedium)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF080B24))
+            ) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Brush.linearGradient(listOf(Color(0xFF080B24), Color(0xFF17104A), Color(0xFF071D3D))))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("👑  IA TECHNOLOGY PRESENTS", color = Color(0xFFFFD34E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("IA TV", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+                    Text("WATCH  •  ENJOY  •  ANYTIME", color = Color(0xFFE5E9FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Your Ultimate Entertainment Partner", color = Color(0xFFFFD34E), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("LIVE TV", "MOVIES", "SPORTS", "OFFLINE").forEach { item ->
+                            Surface(color = Color(0x3329D9FF), shape = RoundedCornerShape(20.dp)) {
+                                Text(item, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                            }
+                        }
+                    }
+                }
+            }
             Text(if (online) "Internet: Connected • Live TV available" else "Internet: Offline • Downloaded videos only",
                 color = if (online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             Text("Now playing: $selectedTitle", style = MaterialTheme.typography.titleMedium)

@@ -25,7 +25,8 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
         }
-    }\n    buildFeatures { compose = true }
+    }
+    buildFeatures { compose = true }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.00")

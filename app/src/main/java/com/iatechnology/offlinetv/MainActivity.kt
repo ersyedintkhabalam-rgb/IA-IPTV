@@ -164,6 +164,26 @@ private fun IATvScreen() {
     BackHandler(enabled = fullscreen) { setPlayerFullscreen(false) }
 
     Surface(Modifier.fillMaxSize(), color = BG) {
+        if (fullscreen) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                AndroidView(
+                    factory = { ctx -> PlayerView(ctx).apply {
+                        this.player = player
+                        useController = true
+                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    } },
+                    update = { it.player = player },
+                    modifier = Modifier.fillMaxSize()
+                )
+                TextButton(
+                    onClick = { setPlayerFullscreen(false) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                        .background(Color(0xCC171D2E), RoundedCornerShape(24.dp))
+                ) {
+                    Text("✕ EXIT FULL SCREEN", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
         val homeScroll = !playing && detailsVideo == null && tab in listOf("Home", "Movies", "Web Series", "My List")
         Column(if (homeScroll) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -571,6 +591,7 @@ private fun IATvScreen() {
                 }
             }
             if (!playing) Text("FREE & LICENSED TITLES  •  IA TV", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp))
+        }
         }
     }
 }

@@ -73,6 +73,7 @@ private fun IATvScreen() {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Discover free-to-watch movies.") }
     var search by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("All free films") }
     var playlist by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
     var selected by remember { mutableStateOf<CatalogueVideo?>(null) }
@@ -86,9 +87,9 @@ private fun IATvScreen() {
     }
     fun load(type: String) {
         if (!online) { message = "Internet connect karke Refresh karein."; return }
-        loading = true; message = "Free catalogue loading..."
+        loading = true; message = "Searching authorised, directly playable videos..."
         scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { fetchArchiveCatalogue(type) } }
+            val result = withContext(Dispatchers.IO) { runCatching { fetchArchiveCatalogue(type, category) } }
             result.onSuccess { videos = it; message = if (it.isEmpty()) "Abhi playable public-domain titles nahi mile. Refresh karein." else it.size.toString() + " free titles ready." }
                 .onFailure { message = "Catalogue load failed: " + (it.message ?: "Network error") }
             loading = false
@@ -211,8 +212,15 @@ private fun IATvScreen() {
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (tab == "Web Series") "FREE WEB SERIES" else "TRENDING FREE MOVIES", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                if (tab != "Web Series") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("All free films", "Bollywood", "Hollywood Hindi", "South Hindi").forEach { item ->
+                            FilterChip(selected = category == item, onClick = { category = item; load("Movies") }, label = { Text(item, fontSize = 9.sp) })
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tab == "Web Series") "FREE WEB SERIES" else category.uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { load(if (tab == "Web Series") "Web Series" else "Movies") }, enabled = online && !loading) { Text("Refresh") }
                 }
                 Text(message, color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp))
@@ -239,9 +247,17 @@ private fun IATvScreen() {
     }
 }
 
-private suspend fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> = coroutineScope {
-    // Search broadly, then require an explicit public-domain or Creative Commons licence in metadata.
-    val query = if (type == "Web Series") "mediatype:movies AND (title:episode OR title:series OR title:season OR title:serial)" else "mediatype:movies"
+private suspend fun fetchArchiveCatalogue(type: String, category: String): List<CatalogueVideo> = coroutineScope {
+    // Internet Archive is used only for files carrying an explicit public-domain or Creative Commons licence.
+    // Language/category labels are applied only when the archive metadata itself contains matching evidence.
+    val categoryQuery = when (category) {
+        "Bollywood" -> " AND (title:bollywood OR title:hindi OR subject:hindi)"
+        "Hollywood Hindi" -> " AND (title:hollywood OR title:english OR subject:hollywood OR subject:hindi)"
+        "South Hindi" -> " AND (title:tamil OR title:telugu OR title:malayalam OR title:kannada OR subject:tamil OR subject:telugu OR subject:malayalam OR subject:kannada OR subject:hindi)"
+        else -> ""
+    }
+    val seriesQuery = " AND (title:episode OR title:series OR title:season OR title:serial)"
+    val query = "mediatype:movies" + if (type == "Web Series") seriesQuery else categoryQuery
     val endpoint = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) + "&fl[]=identifier&fl[]=title&fl[]=year&rows=100&page=1&output=json&sort[]=downloads+desc"
     val docs = JSONObject(httpGet(endpoint)).getJSONObject("response").getJSONArray("docs")
     (0 until docs.length()).map { docs.getJSONObject(it) }.map { doc -> async(Dispatchers.IO) {
@@ -252,6 +268,16 @@ private suspend fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> = 
             val metadata = meta.optJSONObject("metadata") ?: return@runCatching null
             val license = metadata.optString("licenseurl").trim()
             if (license.isBlank() || (!license.contains("publicdomain", true) && !license.contains("creativecommons.org", true))) return@runCatching null
+            val searchableMetadata = buildString {
+                append(doc.optString("title")); append(' ')
+                append(metadata.optString("description")); append(' ')
+                val subjects = metadata.opt("subject")
+                if (subjects is org.json.JSONArray) for (k in 0 until subjects.length()) append(subjects.optString(k)).append(' ')
+                else append(subjects?.toString() ?: "")
+            }
+            if (category == "Bollywood" && !searchableMetadata.contains(Regex("hindi|bollywood", RegexOption.IGNORE_CASE))) return@runCatching null
+            if (category == "Hollywood Hindi" && !(searchableMetadata.contains(Regex("hollywood|english", RegexOption.IGNORE_CASE)) && searchableMetadata.contains(Regex("hindi|dub", RegexOption.IGNORE_CASE)))) return@runCatching null
+            if (category == "South Hindi" && !(searchableMetadata.contains(Regex("tamil|telugu|malayalam|kannada", RegexOption.IGNORE_CASE)) && searchableMetadata.contains(Regex("hindi|dub", RegexOption.IGNORE_CASE)))) return@runCatching null
             if (type == "Web Series") {
                 val title = doc.optString("title", id)
                 if (!title.contains("episode", true) && !title.contains("series", true) &&

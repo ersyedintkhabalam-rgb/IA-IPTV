@@ -7,6 +7,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
@@ -48,6 +51,7 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 data class TvChannel(val name: String, val url: String)
 data class CatalogueVideo(val title: String, val identifier: String, val url: String, val year: String = "", val poster: String = "")
@@ -75,6 +79,7 @@ private fun IATvScreen() {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Discover free-to-watch movies.") }
     var search by remember { mutableStateOf("") }
+    var youtubeSearch by remember { mutableStateOf("official free full movies") }
     var category by remember { mutableStateOf("All free films") }
     var playlist by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
@@ -140,7 +145,7 @@ private fun IATvScreen() {
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                listOf("Home", "Movies", "Web Series", "Sources", "Live TV", "Downloads").forEach { label ->
+                listOf("Home", "Movies", "Web Series", "YouTube", "Sources", "Live TV", "Downloads").forEach { label ->
                     FilterChip(selected = tab == label, onClick = {
                         tab = label; playing = false
                         if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
@@ -155,6 +160,41 @@ private fun IATvScreen() {
                 AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 Text(message, color = MUTED, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+            } else if (tab == "YouTube") {
+                Text("YOUTUBE MOVIES", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = youtubeSearch,
+                        onValueChange = { youtubeSearch = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text("Search YouTube movies") }
+                    )
+                    Button(onClick = { if (youtubeSearch.isNotBlank()) search = youtubeSearch }) { Text("SEARCH") }
+                }
+                Text("Official YouTube results open and play in this screen when the uploader allows embedding and playback. Some videos may be unavailable, restricted or removed. Downloads are controlled by YouTube; IA TV does not extract video files.",
+                    color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                key(search, tab) {
+                    AndroidView(
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.mediaPlaybackRequiresUserGesture = true
+                                webChromeClient = WebChromeClient()
+                                webViewClient = WebViewClient()
+                                val q = URLEncoder.encode(if (search.isBlank()) youtubeSearch else search, "UTF-8")
+                                loadUrl("https://m.youtube.com/results?search_query=" + q)
+                            }
+                        },
+                        update = { view ->
+                            val q = URLEncoder.encode(if (search.isBlank()) youtubeSearch else search, "UTF-8")
+                            val target = "https://m.youtube.com/results?search_query=" + q
+                            if (view.url != target && view.url?.contains("/results?search_query=") != true) view.loadUrl(target)
+                        },
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    )
+                }
             } else if (tab == "Sources") {
                 Text("AUTHORISED WATCH SOURCES", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
                 Text("IA TV links to official services. Free titles and playback depend on each provider, region and its terms.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))

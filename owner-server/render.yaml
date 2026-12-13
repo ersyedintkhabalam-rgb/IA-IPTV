@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: ia-tv-owner-api
+    runtime: python
+    rootDir: owner-server
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: IA_TV_ADMIN_TOKEN
+        generateValue: true
+      - key: IA_TV_DATA_DIR
+        value: /var/data
+    disk:
+      name: ia-tv-media
+      mountPath: /var/data
+      sizeGB: 10

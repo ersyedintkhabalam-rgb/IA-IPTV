@@ -398,6 +398,32 @@ private fun IATvScreen() {
                         }
                     }
                 }
+                val continueVideo = videos.firstOrNull { it.identifier == continueId }
+                if (tab == "Home" && continueVideo != null && search.isBlank()) {
+                    Text("CONTINUE WATCHING", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 5.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Card(
+                            modifier = Modifier.width(132.dp).clickable { detailsVideo = continueVideo },
+                            colors = CardDefaults.cardColors(containerColor = CARD),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            AsyncImage(
+                                model = continueVideo.poster,
+                                contentDescription = continueVideo.title,
+                                modifier = Modifier.fillMaxWidth().height(92.dp),
+                                contentScale = ContentScale.Crop
+                            )
+                            Text(continueVideo.title, color = Color.White, fontSize = 11.sp, maxLines = 2,
+                                modifier = Modifier.padding(8.dp))
+                            Text("RESUME", color = GOLD, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+                        }
+                    }
+                }
                 if (tab != "Web Series") {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())

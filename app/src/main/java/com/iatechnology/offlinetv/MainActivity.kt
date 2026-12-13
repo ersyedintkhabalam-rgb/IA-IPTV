@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -186,12 +188,17 @@ private fun IATvScreen() {
         } else {
         val homeScroll = !playing && detailsVideo == null && tab in listOf("Home", "Movies", "Web Series", "My List")
         Column(if (homeScroll) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("IA TECHNOLOGY", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("IA TV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_ia_tv),
+                    contentDescription = "IA TV logo",
+                    modifier = Modifier.size(44.dp)
+                )
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("IA TV", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                    Text("ENTERTAINMENT • YOUR WAY", color = Color(0xFF9BA8C4), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 }
-                Text(if (online) "● ONLINE" else "● OFFLINE", color = if (online) Color(0xFF63D99B) else Color(0xFFFF8A80), fontSize = 10.sp)
+                Text(if (online) "●" else "●", color = if (online) Color(0xFF35D49A) else Color(0xFFFF8A80), fontSize = 16.sp)
             }
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
@@ -414,7 +421,7 @@ private fun IATvScreen() {
                 if (tab == "Home" && search.isBlank()) {
                     Box(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
-                            .height(224.dp).background(
+                            .height(250.dp).background(
                                 Brush.linearGradient(listOf(Color(0xFF5A174D), Color(0xFF1D4568), Color(0xFF0B1225))),
                                 RoundedCornerShape(22.dp)
                             )
@@ -434,13 +441,13 @@ private fun IATvScreen() {
                             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Text("IA TV • FREE ENTERTAINMENT", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                            Text("IA TV ORIGINALS & FREE ENTERTAINMENT", color = Color(0xFF65B9FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                             Text(
                                 featured?.title ?: "Entertainment, all in one place",
                                 color = Color.White, fontSize = 25.sp, lineHeight = 29.sp,
                                 fontWeight = FontWeight.Black, maxLines = 2
                             )
-                            Text("Movies  •  Series  •  Live TV", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                            Text("Movies  •  Series  •  Live TV", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Button(onClick = { if (featured != null) play(featured) else load("Movies") }) {
                                     Text(if (featured != null) "▶  WATCH NOW" else "EXPLORE")
@@ -520,6 +527,39 @@ private fun IATvScreen() {
                         }
                     }
                 }
+                if (tab == "Home") {
+                    Text("RECOMMENDED FOR YOU", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp,
+                        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        visible.forEach { video ->
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = CARD),
+                                modifier = Modifier.width(148.dp).clickable { detailsVideo = video }
+                            ) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(0.68f).background(Color(0xFF202B42))) {
+                                    if (video.poster.isNotBlank()) AsyncImage(
+                                        model = video.poster, contentDescription = video.title,
+                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
+                                    )
+                                    Text("FREE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.align(Alignment.TopStart).padding(7.dp)
+                                            .background(Color(0xCC16865B), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
+                                }
+                                Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                    maxLines = 2, modifier = Modifier.padding(9.dp).heightIn(min = 34.dp))
+                                Text(video.year.ifBlank { "FREE TO WATCH" }, color = MUTED, fontSize = 9.sp,
+                                    modifier = Modifier.padding(start = 9.dp, bottom = 9.dp))
+                            }
+                        }
+                    }
+                    Text("EXPLORE MOVIES", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp,
+                        modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 4.dp))
+                }
+                if (tab != "Home") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     visible.chunked(2).forEach { rowVideos ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -588,6 +628,7 @@ private fun IATvScreen() {
                             if (rowVideos.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
+                }
                 }
             }
             if (!playing) Text("FREE & LICENSED TITLES  •  IA TV", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp))

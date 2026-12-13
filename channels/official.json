@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Al Jazeera English",
+    "group": "International News",
+    "url": "https://www.aljazeera.com/video/live/",
+    "description": "Official live video page from Al Jazeera."
+  },
+  {
+    "name": "NASA Live / NASA+",
+    "group": "Science & Space",
+    "url": "https://www.nasa.gov/live/",
+    "description": "NASA's official live programming and viewing options."
+  }
+]

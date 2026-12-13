@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -577,7 +578,7 @@ private fun IATvScreen() {
 private suspend fun fetchOwnerCatalogue(): List<CatalogueVideo> {
     val base = BuildConfig.IA_TV_API_BASE_URL.trim().trimEnd('/')
     if (base.isBlank()) return emptyList()
-    val root = JSONObject(httpGet("$base/api/videos"))
+    val root = JSONArray(httpGet("$base/api/videos"))
     val result = mutableListOf<CatalogueVideo>()
     for (i in 0 until root.length().coerceAtMost(1000)) {
         val item = root.optJSONObject(i) ?: continue

@@ -40,3 +40,15 @@ Serve the repository with a static web server; do not open `index.html` directly
 
 ## Rights and takedown
 IA IPTV does not host or relay broadcaster video. Rights holders can request removal of a directory entry by contacting the repository owner. Do not add pirated restreams, subscription-bypass links, or material that violates copyright or broadcaster terms.
+
+
+## IA Offline TV Android app
+A native Android app is included in this repository under `app/`:
+- Automatically detects whether internet access is available.
+- When online, accepts an M3U playlist URL from a broadcaster/provider the user is licensed to access and lists its channels.
+- When offline, plays video files already stored on the phone through Android's document picker.
+- Uses AndroidX Media3 ExoPlayer for playback.
+
+**Important:** live television cannot work without an internet connection (unless a separate supported broadcast receiver/tuner is used). Offline mode plays previously downloaded files; it does not make live broadcasts available offline. No paid or pirated streams are bundled.
+
+The workflow `.github/workflows/android-apk.yml` builds a debug APK and uploads it as the `IA-Offline-TV-debug-apk` artifact. After a successful run, open the repository's Actions tab, select the latest build, and download the artifact.

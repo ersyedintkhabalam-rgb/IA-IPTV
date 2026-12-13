@@ -1,37 +1,41 @@
 # IA-IPTV
 
-**IA TECHNOLOGY IPTV** is a simple web-based player for organizing and playing authorized public TV streams.
+IA TECHNOLOGY's responsive IPTV-style web player and official broadcaster directory.
 
-## Project files
+## Features
+- Responsive desktop and mobile interface
+- M3U playlist parser and direct HLS playback (where the broadcaster permits browser playback)
+- Official broadcaster directory: opens the broadcaster's own live page instead of copying or re-streaming its video
+- Search, category labels, favourites saved on this device
+- Installable PWA manifest and basic offline shell cache
+- GitHub Actions workflow for GitHub Pages deployment
 
-- `index.html` — responsive IA IPTV web player with channel search and HLS playback support.
-- `index.m3u` — main M3U playlist. Add only authorized stream URLs.
-- `channels/README.md` — playlist format instructions.
+## Official watch directory
+The included official directory links to:
+- Al Jazeera English live page: https://www.aljazeera.com/video/live/
+- NASA Live: https://www.nasa.gov/live/
 
-## Run locally
+These are links to the broadcasters' own pages, not direct stream URLs. Availability, sign-in, territory rules and embedding permissions remain controlled by each broadcaster. NASA lists its free NASA+ service and other official viewing options on its site.
 
-Serve this repository folder with any local static web server, then open the local address in a browser. The player fetches `index.m3u`; opening the HTML directly as a `file://` URL may prevent playlist loading.
-
-## Add channels
-
-Edit `index.m3u` and add entries in this format:
+## Add your own authorized playlist
+Edit `index.m3u`:
 
 ```m3u
-#EXTINF:-1 tvg-name="Channel Name" group-title="News",Channel Name
-https://your-authorized-stream.example/live/channel.m3u8
+#EXTM3U
+#EXTINF:-1 tvg-name="Your Channel" group-title="News",Your Channel
+https://your-authorized-provider.example/live/channel.m3u8
 ```
 
-The example address is a placeholder, not a working channel. The starter playlist currently contains no verified live channel streams.
+Only add streams you own or have explicit permission to use and redistribute. A publicly accessible URL or a community playlist is not proof of a redistribution licence. The starter playlist intentionally contains no unverified direct channel streams.
 
-## Legal and safety notice
+## Run and deploy
+Serve the repository with a static web server; do not open `index.html` directly as a `file://` URL because browsers block local fetches. GitHub Actions is configured in `.github/workflows/deploy-pages.yml`. In GitHub, open **Settings → Pages** and select **GitHub Actions** as the build and deployment source if it is not already selected. The first deployment then runs from the workflow.
 
-Use only streams that you own or are explicitly authorized to view and redistribute. Do not add pirated restreams, subscription-bypass links, or streams that violate broadcaster terms, copyright, or regional laws. Stream availability and playback depend on the broadcaster, format, CORS policy, and region.
+## Limitations
+- HLS playback depends on stream format, CORS headers, DRM, browser support and regional availability.
+- The official broadcaster pages open in a new tab because their content is not licensed here for rehosting.
+- No account system, EPG programme guide, backend, subscriptions or paid-channel access is included.
+- Offline mode caches the app shell only; live video requires an internet connection.
 
-## Status
-
-- [x] Initial web player interface
-- [x] M3U playlist loader and channel search
-- [x] HLS playback integration
-- [ ] Add and verify authorized channel streams
-- [ ] Test playback on desktop and mobile
-- [ ] Configure GitHub Pages or another hosting provider
+## Rights and takedown
+IA IPTV does not host or relay broadcaster video. Rights holders can request removal of a directory entry by contacting the repository owner. Do not add pirated restreams, subscription-bypass links, or material that violates copyright or broadcaster terms.

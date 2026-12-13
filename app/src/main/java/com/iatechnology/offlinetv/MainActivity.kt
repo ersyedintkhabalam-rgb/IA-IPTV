@@ -14,24 +14,34 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -39,12 +49,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class TvChannel(val name: String, val url: String)
-data class CatalogueVideo(val title: String, val identifier: String, val url: String, val year: String = "")
+data class CatalogueVideo(val title: String, val identifier: String, val url: String, val year: String = "", val poster: String = "")
+
+private val BG = Color(0xFF080B16)
+private val CARD = Color(0xFF171D2E)
+private val GOLD = Color(0xFFFFC247)
+private val MUTED = Color(0xFFAAB3C7)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { IATvScreen() } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = GOLD, background = BG, surface = CARD)) { IATvScreen() } }
     }
 }
 
@@ -53,37 +68,32 @@ private fun IATvScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var online by remember { mutableStateOf(hasInternet(context)) }
-    var category by remember { mutableStateOf("Movies") }
+    var tab by remember { mutableStateOf("Home") }
     var videos by remember { mutableStateOf(emptyList<CatalogueVideo>()) }
     var loading by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf("Free public-domain movies load automatically.") }
-    var playlistUrl by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Discover free-to-watch movies.") }
+    var search by remember { mutableStateOf("") }
+    var playlist by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
-    var selectedTitle by remember { mutableStateOf("Choose a movie or video") }
+    var selected by remember { mutableStateOf<CatalogueVideo?>(null) }
+    var playing by remember { mutableStateOf(false) }
     val player = remember { ExoPlayer.Builder(context).build() }
 
-    fun play(url: String, title: String) {
-        selectedTitle = title
-        player.setMediaItem(MediaItem.fromUri(url))
-        player.prepare()
-        player.playWhenReady = true
-        notice = "Playing: $title"
+    fun play(video: CatalogueVideo) {
+        selected = video; playing = true
+        player.setMediaItem(MediaItem.fromUri(video.url)); player.prepare(); player.playWhenReady = true
+        message = "Loading " + video.title
     }
-
-    fun loadCatalogue(type: String) {
-        if (!online) { notice = "Internet connect karke refresh karein."; return }
-        loading = true
-        notice = "Free legal $type catalogue load ho raha hai..."
+    fun load(type: String) {
+        if (!online) { message = "Internet connect karke Refresh karein."; return }
+        loading = true; message = "Free catalogue loading..."
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { fetchArchiveCatalogue(type) } }
-            result.onSuccess {
-                videos = it
-                notice = if (it.isEmpty()) "Abhi is category mein playable public-domain videos nahi mile. Refresh karein." else "${it.size} free videos ready. Play ya Download karein."
-            }.onFailure { notice = "Catalogue load nahi hua: ${it.message}" }
+            result.onSuccess { videos = it; message = if (it.isEmpty()) "Abhi playable public-domain titles nahi mile. Refresh karein." else it.size.toString() + " free titles ready." }
+                .onFailure { message = "Catalogue load failed: " + (it.message ?: "Network error") }
             loading = false
         }
     }
-
     DisposableEffect(context) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val callback = object : ConnectivityManager.NetworkCallback() {
@@ -91,196 +101,163 @@ private fun IATvScreen() {
             override fun onLost(network: Network) { online = hasInternet(context) }
         }
         cm.registerDefaultNetworkCallback(callback)
-        onDispose { cm.unregisterNetworkCallback(callback); player.release() }
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) { message = "Video source unavailable. Try another title." }
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) message = "Now playing: " + (selected?.title ?: "Video") }
+        }
+        player.addListener(listener)
+        onDispose { cm.unregisterNetworkCallback(callback); player.removeListener(listener); player.release() }
     }
-
-    LaunchedEffect(category, online) {
-        if (category == "Movies" || category == "Web Series") loadCatalogue(category)
-    }
-
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    LaunchedEffect(online) { if (online && videos.isEmpty()) load("Movies") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            play(uri.toString(), uri.lastPathSegment ?: "Offline video")
+            play(CatalogueVideo(uri.lastPathSegment ?: "Offline video", "offline", uri.toString()))
         }
     }
+    val visible = videos.filter { it.title.contains(search, true) }
 
-    Surface(Modifier.fillMaxSize(), color = Color(0xFF070B1D)) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF10183A))
-            ) {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Color(0xFF07132D), Color(0xFF28205C), Color(0xFF063B53))))
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("👑 IA TECHNOLOGY PRESENTS", color = Color(0xFFFFD34E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("IA TV", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
-                    Text("FREE MOVIES  •  SERIES  •  LIVE TV", color = Color(0xFFB8F4FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("Legal free entertainment, ready to watch", color = Color(0xFFFFD34E), fontSize = 12.sp)
+    Surface(Modifier.fillMaxSize(), color = BG) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("IA TECHNOLOGY", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("IA TV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                }
+                Text(if (online) "● ONLINE" else "● OFFLINE", color = if (online) Color(0xFF63D99B) else Color(0xFFFF8A80), fontSize = 10.sp)
+            }
+            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                listOf("Home", "Movies", "Web Series", "Live TV", "Offline").forEach { label ->
+                    FilterChip(selected = tab == label, onClick = {
+                        tab = label; playing = false
+                        if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
+                    }, label = { Text(label, fontSize = 9.sp) })
                 }
             }
-            Text(if (online) "● Internet connected" else "● Offline • downloaded videos only",
-                color = if (online) Color(0xFF69E6A6) else Color(0xFFFF8A80))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("Movies", "Web Series", "Live TV", "Offline").forEach { tab ->
-                    FilterChip(
-                        selected = category == tab,
-                        onClick = { category = tab },
-                        label = { Text(tab, fontSize = 11.sp) }
-                    )
+            if (playing) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { player.pause(); playing = false }) { Text("‹ BACK") }
+                    Text(selected?.title ?: "Video Player", color = Color.White, maxLines = 1, fontWeight = FontWeight.Bold)
                 }
-            }
-
-            when (category) {
-                "Movies", "Web Series" -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Free $category", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { loadCatalogue(category) }, enabled = online && !loading) { Text("Refresh") }
+                AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+                    update = { it.player = player }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                Text(message, color = MUTED, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+            } else if (tab == "Live TV") {
+                Text("LIVE TV", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                OutlinedTextField(value = playlist, onValueChange = { playlist = it }, label = { Text("Authorized M3U playlist HTTPS URL") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                Button(onClick = {
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { URL(playlist).readText().let(::parseM3u) } }
+                        result.onSuccess { channels = it; message = it.size.toString() + " channels loaded." }.onFailure { message = "Playlist load failed." }
                     }
-                    Text("Internet Archive public-domain catalogue • availability changes", color = Color(0xFFB9C3DF), style = MaterialTheme.typography.bodySmall)
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(videos, key = { it.identifier }) { item ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151F3D))) {
-                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text(item.title, color = Color.White, fontWeight = FontWeight.Bold)
-                                    Text("Public domain • Internet Archive ${item.year}", color = Color(0xFFB9C3DF), style = MaterialTheme.typography.bodySmall)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(onClick = { play(item.url, item.title) }, enabled = online, modifier = Modifier.weight(1f)) { Text("▶ Play") }
-                                        OutlinedButton(onClick = {
-                                            enqueueDownload(context, item)
-                                            notice = "Download started: ${item.title} — phone ke Downloads/Movies folder mein milega."
-                                        }, enabled = online, modifier = Modifier.weight(1f)) { Text("↓ Download") }
-                                    }
+                }, enabled = online && playlist.startsWith("https://"), modifier = Modifier.padding(16.dp)) { Text("Load channels") }
+                androidx.compose.foundation.lazy.LazyColumn { items(channels.size) { i ->
+                    Text(channels[i].name, color = Color.White, modifier = Modifier.fillMaxWidth().clickable {
+                        val channel = channels[i]; play(CatalogueVideo(channel.name, channel.url, channel.url))
+                    }.padding(16.dp))
+                } }
+            } else if (tab == "Offline") {
+                Text("OFFLINE VIDEOS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(16.dp))
+                Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Choose video from phone") }
+            } else {
+                if (tab == "Home" && search.isBlank()) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).background(
+                        Brush.linearGradient(listOf(Color(0xFF48235D), Color(0xFF17465A), Color(0xFF11182D))), RoundedCornerShape(24.dp)
+                    ).padding(20.dp), contentAlignment = Alignment.BottomStart) {
+                        Column {
+                            Text("YOUR ENTERTAINMENT HUB", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Movies. Series. More.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                            Text("Discover free-to-watch titles", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tab == "Web Series") "FREE WEB SERIES" else "TRENDING FREE MOVIES", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { load(if (tab == "Web Series") "Web Series" else "Movies") }, enabled = online && !loading) { Text("Refresh") }
+                }
+                Text(message, color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                if (visible.isEmpty() && !loading) Text("No playable titles found right now. Check internet and tap Refresh.", color = MUTED, modifier = Modifier.padding(20.dp))
+                LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(visible) { video ->
+                        Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth()) {
+                            Column {
+                                AsyncImage(model = video.poster, contentDescription = video.title, modifier = Modifier.fillMaxWidth().height(165.dp).clickable { play(video) }, contentScale = ContentScale.Crop)
+                                Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(8.dp))
+                                Text(video.year.ifBlank { "FREE TO WATCH" }, color = MUTED, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                                Row(Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Button(onClick = { play(video) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("▶ Play", fontSize = 10.sp) }
+                                    OutlinedButton(onClick = { enqueueDownload(context, video); message = "Download started: " + video.title }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("↓ Save", fontSize = 10.sp) }
                                 }
                             }
                         }
                     }
                 }
-                "Live TV" -> {
-                    Text("Live TV playlist", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    OutlinedTextField(value = playlistUrl, onValueChange = { playlistUrl = it }, label = { Text("Your licensed M3U playlist URL") }, modifier = Modifier.fillMaxWidth())
-                    Button(enabled = online && playlistUrl.startsWith("https://"), onClick = {
-                        scope.launch {
-                            val parsed = withContext(Dispatchers.IO) { runCatching { URL(playlistUrl).readText().let(::parseM3u) } }
-                            parsed.onSuccess { channels = it; notice = "${it.size} channels loaded." }.onFailure { notice = "Playlist load failed: ${it.message}" }
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Load channels") }
-                    LazyColumn(Modifier.weight(1f)) { items(channels) { c ->
-                        OutlinedButton(onClick = { play(c.url, c.name) }, modifier = Modifier.fillMaxWidth()) { Text(c.name) }
-                    } }
-                }
-                else -> {
-                    Text("Offline videos", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    Text("Phone mein downloaded ya saved video select karke bina internet dekhein.", color = Color(0xFFB9C3DF))
-                    Button(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Choose video from phone") }
-                    Spacer(Modifier.weight(1f))
-                }
             }
-
-            Text("Now playing: $selectedTitle", color = Color.White, fontWeight = FontWeight.Bold)
-            AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
-                update = { it.player = player }, modifier = Modifier.fillMaxWidth().height(190.dp))
-            Text(notice, color = Color(0xFFB9C3DF), style = MaterialTheme.typography.bodySmall)
-            Text("Only public-domain/authorized videos are listed. Paid Netflix/Hotstar titles and unauthorized copies are not included.",
-                color = Color(0xFFFFD580), style = MaterialTheme.typography.labelSmall)
+            if (!playing) Text("Public-domain / authorized videos only.", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(8.dp))
         }
     }
 }
 
-private fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> {
-    val query = if (type == "Web Series") {
-        "mediatype:movies AND licenseurl:*publicdomain* AND (title:episode OR title:series OR title:season OR title:serial)"
-    } else {
-        "mediatype:movies AND licenseurl:*publicdomain*"
-    }
-    val searchUrl = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) +
-        "&fl[]=identifier&fl[]=title&fl[]=year&rows=200&page=1&output=json"
-    val root = JSONObject(httpGet(searchUrl))
-    val docs = root.getJSONObject("response").getJSONArray("docs")
-    val output = mutableListOf<CatalogueVideo>()
-    for (i in 0 until docs.length()) {
-        val doc = docs.getJSONObject(i)
-        val titleText = doc.optString("title")
-        val looksLikeSeries = Regex("(series|episode|season|serial|chapter)", RegexOption.IGNORE_CASE).containsMatchIn(titleText)
-        if (type == "Movies" && looksLikeSeries) continue
-        val id = doc.optString("identifier")
-        if (id.isBlank()) continue
+private suspend fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> = coroutineScope {
+    val query = if (type == "Web Series") "mediatype:movies AND licenseurl:*publicdomain* AND (title:episode OR title:series OR title:season OR title:serial)" else "mediatype:movies AND licenseurl:*publicdomain*"
+    val endpoint = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) + "&fl[]=identifier&fl[]=title&fl[]=year&rows=50&page=1&output=json&sort[]=downloads+desc"
+    val docs = JSONObject(httpGet(endpoint)).getJSONObject("response").getJSONArray("docs")
+    (0 until docs.length()).map { docs.getJSONObject(it) }.map { doc -> async(Dispatchers.IO) {
         runCatching {
+            val id = doc.optString("identifier")
+            if (id.isBlank()) return@runCatching null
             val meta = JSONObject(httpGet("https://archive.org/metadata/" + Uri.encode(id)))
-            val files = meta.optJSONArray("files") ?: return@runCatching
+            val license = meta.optJSONObject("metadata")?.optString("licenseurl").orEmpty()
+            if (license.isNotBlank() && !license.contains("publicdomain", true) && !license.contains("creativecommons", true)) return@runCatching null
+            val files = meta.optJSONArray("files") ?: return@runCatching null
             var chosen = ""
             for (j in 0 until files.length()) {
-                val f = files.optJSONObject(j) ?: continue
-                val name = f.optString("name")
-                val format = f.optString("format")
+                val file = files.optJSONObject(j) ?: continue
+                val name = file.optString("name")
                 if (name.endsWith(".mp4", true) && !name.contains("sample", true) &&
-                    (format.contains("MPEG4", true) || format.contains("MP4", true))) {
-                    chosen = name
-                    break
-                }
+                    (file.optString("format").contains("MPEG4", true) || file.optString("format").contains("MP4", true))) { chosen = name; break }
             }
-            if (chosen.isNotBlank()) {
-                val encodedPath = chosen.split("/").joinToString("/") { Uri.encode(it) }
-                output += CatalogueVideo(
-                    title = doc.optString("title", id).ifBlank { id },
-                    identifier = id,
-                    url = "https://archive.org/download/${Uri.encode(id)}/$encodedPath",
-                    year = doc.optString("year", "")
-                )
-            }
-        }
-    }
-    return output.take(30)
+            if (chosen.isBlank()) return@runCatching null
+            val encoded = chosen.split("/").joinToString("/") { Uri.encode(it) }
+            CatalogueVideo(doc.optString("title", id), id, "https://archive.org/download/" + Uri.encode(id) + "/" + encoded,
+                doc.optString("year"), "https://archive.org/services/img/" + Uri.encode(id))
+        }.getOrNull()
+    } }.awaitAll().filterNotNull().take(30)
 }
-
 private fun httpGet(address: String): String {
     val connection = URL(address).openConnection() as HttpURLConnection
-    connection.connectTimeout = 15000
-    connection.readTimeout = 20000
-    connection.setRequestProperty("User-Agent", "IATV-Android/2.0")
+    connection.connectTimeout = 12000; connection.readTimeout = 15000
+    connection.setRequestProperty("User-Agent", "IATV-Android/3.0")
     return try {
-        if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
+        if (connection.responseCode !in 200..299) error("HTTP " + connection.responseCode)
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally { connection.disconnect() }
 }
-
-private fun enqueueDownload(context: Context, item: CatalogueVideo) {
-    val request = DownloadManager.Request(Uri.parse(item.url))
-        .setTitle(item.title)
-        .setDescription("IA TV • Free public-domain video")
+private fun enqueueDownload(context: Context, video: CatalogueVideo) {
+    val request = DownloadManager.Request(Uri.parse(video.url)).setTitle(video.title).setDescription("IA TV • Free public-domain video")
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "IA TV/${safeFileName(item.title)}.mp4")
-        .setAllowedOverMetered(true)
-        .setAllowedOverRoaming(false)
-    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    manager.enqueue(request)
+        .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "IA TV/" + safeFileName(video.title) + ".mp4")
+        .setAllowedOverMetered(true).setAllowedOverRoaming(false)
+    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
 }
-
-private fun safeFileName(value: String): String =
-    value.replace(Regex("[^A-Za-z0-9._ -]"), "").trim().take(80).ifBlank { "IA-TV-video" }
-
+private fun safeFileName(value: String) = value.replace(Regex("[^A-Za-z0-9._ -]"), "").trim().take(80).ifBlank { "IA-TV-video" }
 private fun parseM3u(content: String): List<TvChannel> {
-    val result = mutableListOf<TvChannel>()
-    var name = "Live channel"
+    val result = mutableListOf<TvChannel>(); var name = "Live channel"
     content.lineSequence().map { it.trim() }.forEach { line ->
         when {
             line.startsWith("#EXTINF", true) -> name = line.substringAfterLast(",").ifBlank { "Live channel" }
-            line.startsWith("http://") || line.startsWith("https://") -> { result += TvChannel(name, line); name = "Live channel" }
+            line.startsWith("http://") || line.startsWith("https://") -> { result.add(TvChannel(name, line)); name = "Live channel" }
         }
     }
     return result
 }
-
 private fun hasInternet(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val network = cm.activeNetwork ?: return false
     val caps = cm.getNetworkCapabilities(network) ?: return false
-    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }

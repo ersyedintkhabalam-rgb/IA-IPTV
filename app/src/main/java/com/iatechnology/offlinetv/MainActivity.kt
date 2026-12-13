@@ -194,9 +194,13 @@ private fun IATvScreen() {
 }
 
 private fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> {
-    val query = "mediatype:movies AND licenseurl:*publicdomain*"
+    val query = if (type == "Web Series") {
+        "mediatype:movies AND licenseurl:*publicdomain* AND (title:episode OR title:series OR title:season OR title:serial)"
+    } else {
+        "mediatype:movies AND licenseurl:*publicdomain*"
+    }
     val searchUrl = "https://archive.org/advancedsearch.php?q=" + Uri.encode(query) +
-        "&fl[]=identifier&fl[]=title&fl[]=year&rows=100&page=1&output=json"
+        "&fl[]=identifier&fl[]=title&fl[]=year&rows=200&page=1&output=json"
     val root = JSONObject(httpGet(searchUrl))
     val docs = root.getJSONObject("response").getJSONArray("docs")
     val output = mutableListOf<CatalogueVideo>()
@@ -204,7 +208,6 @@ private fun fetchArchiveCatalogue(type: String): List<CatalogueVideo> {
         val doc = docs.getJSONObject(i)
         val titleText = doc.optString("title")
         val looksLikeSeries = Regex("(series|episode|season|serial|chapter)", RegexOption.IGNORE_CASE).containsMatchIn(titleText)
-        if (type == "Web Series" && !looksLikeSeries) continue
         if (type == "Movies" && looksLikeSeries) continue
         val id = doc.optString("identifier")
         if (id.isBlank()) continue

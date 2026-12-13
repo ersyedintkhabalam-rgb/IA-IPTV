@@ -40,5 +40,131 @@
     "group": "India · Channel catalogue",
     "url": "https://www.ndtv.co.in/hi/channels/",
     "description": "Third-party reference catalogue of Indian channels across languages and categories; not a stream provider."
+  },
+  {
+    "name": "DD News",
+    "group": "India · Doordarshan",
+    "url": "https://prasarbharati.gov.in/en/live-tv/",
+    "description": "Official Prasar Bharati live TV portal; choose DD News where available."
+  },
+  {
+    "name": "DD National",
+    "group": "India · Doordarshan",
+    "url": "https://prasarbharati.gov.in/en/live-tv/",
+    "description": "Official Prasar Bharati live TV portal; channel availability may vary."
+  },
+  {
+    "name": "DD India",
+    "group": "India · Doordarshan",
+    "url": "https://prasarbharati.gov.in/en/live-tv/",
+    "description": "Official Prasar Bharati live TV portal."
+  },
+  {
+    "name": "DD Sports",
+    "group": "India · Doordarshan Sports",
+    "url": "https://prasarbharati.gov.in/en/live-tv/",
+    "description": "Official Prasar Bharati live TV portal; sports rights and events vary."
+  },
+  {
+    "name": "DD Regional Channels",
+    "group": "India · Regional languages",
+    "url": "https://prasarbharati.gov.in/en/dd-channels/",
+    "description": "Official directory of Doordarshan regional channels."
+  },
+  {
+    "name": "Sansad TV",
+    "group": "India · Parliament",
+    "url": "https://sansadtv.nic.in/",
+    "description": "Official Sansad TV website and live coverage."
+  },
+  {
+    "name": "Lok Sabha TV / Sansad TV",
+    "group": "India · Parliament",
+    "url": "https://sansadtv.nic.in/",
+    "description": "Parliamentary live coverage through the official Sansad TV portal."
+  },
+  {
+    "name": "Rajya Sabha TV / Sansad TV",
+    "group": "India · Parliament",
+    "url": "https://sansadtv.nic.in/",
+    "description": "Parliamentary live coverage through the official Sansad TV portal."
+  },
+  {
+    "name": "Aaj Tak",
+    "group": "India · Hindi News",
+    "url": "https://www.ndtv.co.in/khabar/en/live/",
+    "description": "Directory of official channel YouTube live streams; availability can vary."
+  },
+  {
+    "name": "India TV",
+    "group": "India · Hindi News",
+    "url": "https://www.ndtv.co.in/khabar/en/live/",
+    "description": "Directory of official channel YouTube live streams; availability can vary."
+  },
+  {
+    "name": "NDTV India",
+    "group": "India · Hindi News",
+    "url": "https://www.ndtv.co.in/khabar/en/live/",
+    "description": "Directory of official channel YouTube live streams; availability can vary."
+  },
+  {
+    "name": "Zee News",
+    "group": "India · Hindi News",
+    "url": "https://www.ndtv.co.in/khabar/en/live/",
+    "description": "Directory of official channel YouTube live streams; availability can vary."
+  },
+  {
+    "name": "ABP News",
+    "group": "India · Hindi News",
+    "url": "https://www.ndtv.co.in/khabar/en/live/",
+    "description": "Directory of official channel YouTube live streams; availability can vary."
+  },
+  {
+    "name": "News18 India",
+    "group": "India · Hindi News",
+    "url": "https://www.ndtv.co.in/khabar/en/live/",
+    "description": "Directory of official channel YouTube live streams; availability can vary."
+  },
+  {
+    "name": "JioTV",
+    "group": "India · Licensed live TV app",
+    "url": "https://www.jiotv.com/",
+    "description": "Official operator app; channel access depends on eligibility and subscription."
+  },
+  {
+    "name": "JioHotstar",
+    "group": "India · Licensed streaming app",
+    "url": "https://www.jiohotstar.com/",
+    "description": "Official streaming service; content and live sports require applicable access."
+  },
+  {
+    "name": "ZEE5",
+    "group": "India · Licensed streaming app",
+    "url": "https://www.zee5.com/",
+    "description": "Official Zee streaming service; live channel availability depends on plan and region."
+  },
+  {
+    "name": "Sony LIV",
+    "group": "India · Licensed streaming app",
+    "url": "https://www.sonyliv.com/",
+    "description": "Official Sony streaming service; content access depends on plan and region."
+  },
+  {
+    "name": "Tata Play",
+    "group": "India · Licensed TV service",
+    "url": "https://www.tataplay.com/",
+    "description": "Official TV operator service; channel access depends on subscription."
+  },
+  {
+    "name": "Airtel Xstream Play",
+    "group": "India · Licensed streaming app",
+    "url": "https://www.airtelxstream.in/",
+    "description": "Official Airtel streaming service; access depends on plan and region."
+  },
+  {
+    "name": "YuppTV",
+    "group": "International · Indian TV packages",
+    "url": "https://www.yupptv.com/",
+    "description": "Licensed Indian TV packages for supported countries; channel lineup depends on region and subscription."
   }
 ]

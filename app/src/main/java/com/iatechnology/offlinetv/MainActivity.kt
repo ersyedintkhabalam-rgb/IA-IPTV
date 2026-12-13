@@ -574,11 +574,29 @@ private fun IATvScreen() {
     }
 }
 
+private suspend fun fetchOwnerCatalogue(): List<CatalogueVideo> {
+    val base = BuildConfig.IA_TV_API_BASE_URL.trim().trimEnd('/')
+    if (base.isBlank()) return emptyList()
+    val root = JSONObject(httpGet("$base/api/videos"))
+    val result = mutableListOf<CatalogueVideo>()
+    for (i in 0 until root.length().coerceAtMost(1000)) {
+        val item = root.optJSONObject(i) ?: continue
+        val id = item.optString("id")
+        val title = item.optString("title")
+        val stream = item.optString("stream_url")
+        if (id.isBlank() || title.isBlank() || stream.isBlank()) continue
+        val kind = item.optString("kind")
+        result.add(CatalogueVideo(title, "owner:$id", base + stream, kind, ""))
+    }
+    return result
+}
+
 private suspend fun fetchAuthorisedCatalogue(type: String, category: String): List<CatalogueVideo> = coroutineScope {
-    // Scan supported, rights-cleared catalogue adapters concurrently. No unknown/piracy host scraping.
+    // Merge owner-published videos with rights-cleared public catalogues.
+    val owner = async(Dispatchers.IO) { runCatching { fetchOwnerCatalogue() }.getOrDefault(emptyList()) }
     val archive = async(Dispatchers.IO) { runCatching { fetchArchiveCatalogue(type, category) }.getOrDefault(emptyList()) }
     val commons = async(Dispatchers.IO) { runCatching { fetchWikimediaCatalogue(type, category) }.getOrDefault(emptyList()) }
-    (archive.await() + commons.await())
+    (owner.await().filter { type != "Web Series" || it.year == "Web Series" } + archive.await() + commons.await())
         .distinctBy { it.url }
         .sortedBy { it.title.lowercase() }
         .take(60)

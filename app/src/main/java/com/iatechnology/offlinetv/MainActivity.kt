@@ -333,41 +333,155 @@ private fun IATvScreen() {
                     }
                 }
             } else {
+                val featured = visible.firstOrNull() ?: videos.firstOrNull()
                 if (tab == "Home" && search.isBlank()) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(188.dp).background(
-                        Brush.linearGradient(listOf(Color(0xFF48235D), Color(0xFF17465A), Color(0xFF11182D))), RoundedCornerShape(24.dp)
-                    ).padding(20.dp), contentAlignment = Alignment.BottomStart) {
-                        Column {
-                            Text("IA TV ORIGINAL EXPERIENCE", color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                            Text("Your world of\nentertainment.", color = Color.White, fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.Black)
-                            Text("Movies  •  Series  •  Live TV", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp)
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
+                            .height(224.dp).background(
+                                Brush.linearGradient(listOf(Color(0xFF5A174D), Color(0xFF1D4568), Color(0xFF0B1225))),
+                                RoundedCornerShape(22.dp)
+                            )
+                    ) {
+                        if (!featured?.poster.isNullOrBlank()) {
+                            AsyncImage(
+                                model = featured?.poster,
+                                contentDescription = "Featured IA TV title",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                            Box(Modifier.fillMaxSize().background(
+                                Brush.horizontalGradient(listOf(Color(0xEE080B16), Color(0x99080B16), Color(0x22080B16)))
+                            ))
+                        }
+                        Column(
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text("IA TV • FREE ENTERTAINMENT", color = GOLD, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                            Text(
+                                featured?.title ?: "Entertainment, all in one place",
+                                color = Color.White, fontSize = 25.sp, lineHeight = 29.sp,
+                                fontWeight = FontWeight.Black, maxLines = 2
+                            )
+                            Text("Movies  •  Series  •  Live TV", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Button(onClick = { if (featured != null) play(featured) else load("Movies") }) {
+                                    Text(if (featured != null) "▶  WATCH NOW" else "EXPLORE")
+                                }
+                                OutlinedButton(onClick = { load("Movies") }, enabled = online && !loading) {
+                                    Text("DISCOVER")
+                                }
+                            }
                         }
                     }
                 }
                 if (tab != "Web Series") {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         listOf("All free films", "Bollywood", "Hollywood Hindi", "South Hindi").forEach { item ->
-                            FilterChip(selected = category == item, onClick = { category = item; load("Movies") }, label = { Text(item, fontSize = 11.sp, maxLines = 1) })
+                            FilterChip(
+                                selected = category == item,
+                                onClick = { category = item; load("Movies") },
+                                label = { Text(item, fontSize = 11.sp, maxLines = 1) }
+                            )
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (tab == "Web Series") "WEB SERIES" else if (tab == "Home") "EXPLORE FREE ENTERTAINMENT" else category.uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { load(if (tab == "Web Series") "Web Series" else "Movies") }, enabled = online && !loading) { Text("Refresh") }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 9.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (tab == "Web Series") "WEB SERIES" else if (tab == "Home") "POPULAR FREE PICKS" else category.uppercase(),
+                            color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp
+                        )
+                        Text("Free-to-watch titles from authorised sources", color = MUTED, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { load(if (tab == "Web Series") "Web Series" else "Movies") }, enabled = online && !loading) {
+                        Text("Refresh")
+                    }
                 }
-                Text(message, color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                Text(message, color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp))
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-                if (visible.isEmpty() && !loading) Text("No playable titles found right now. Check internet and tap Refresh.", color = MUTED, modifier = Modifier.padding(20.dp))
-                LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (visible.isEmpty() && !loading) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("No playable titles found", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Try another category or refresh the authorised free catalogues.", color = MUTED, fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { load(if (tab == "Web Series") "Web Series" else "Movies") }, enabled = online && !loading) {
+                            Text("TRY AGAIN")
+                        }
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     items(visible) { video ->
-                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = CARD), modifier = Modifier.fillMaxWidth()) {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = CARD),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column {
-                                Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF242B40))) { AsyncImage(model = video.poster, contentDescription = video.title, modifier = Modifier.fillMaxSize().clickable { play(video) }, contentScale = ContentScale.Crop) }
-                                Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp))
-                                Text(video.year.ifBlank { "FREE TO WATCH" }, color = MUTED, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                                Row(Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Button(onClick = { play(video) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("▶ Play", fontSize = 10.sp) }
-                                    OutlinedButton(onClick = { enqueueDownload(context, video); message = "Download started: " + video.title }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("↓ Save", fontSize = 10.sp) }
+                                Box(
+                                    Modifier.fillMaxWidth().aspectRatio(0.70f)
+                                        .background(Color(0xFF242B40)).clickable { play(video) }
+                                ) {
+                                    if (video.poster.isNotBlank()) {
+                                        AsyncImage(
+                                            model = video.poster,
+                                            contentDescription = video.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Box(
+                                        Modifier.align(Alignment.BottomStart).fillMaxWidth().height(54.dp)
+                                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD080B16))))
+                                    )
+                                    Text(
+                                        "FREE",
+                                        color = Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.align(Alignment.TopStart).padding(7.dp)
+                                            .background(Color(0xCC16865B), RoundedCornerShape(5.dp))
+                                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Text(
+                                    video.title,
+                                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                                    lineHeight = 16.sp, maxLines = 2,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp).heightIn(min = 34.dp)
+                                )
+                                Text(
+                                    video.year.ifBlank { "FREE TO WATCH" },
+                                    color = MUTED, fontSize = 9.sp,
+                                    modifier = Modifier.padding(horizontal = 9.dp)
+                                )
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Button(
+                                        onClick = { play(video) },
+                                        modifier = Modifier.weight(1f).height(36.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                    ) { Text("▶ Play", fontSize = 10.sp, maxLines = 1) }
+                                    OutlinedButton(
+                                        onClick = { enqueueDownload(context, video); message = "Download started: " + video.title },
+                                        modifier = Modifier.weight(1f).height(36.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                    ) { Text("↓ Save", fontSize = 10.sp, maxLines = 1) }
                                 }
                             }
                         }

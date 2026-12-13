@@ -90,12 +90,18 @@ private fun IATvScreen() {
     var playlist by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
     var selected by remember { mutableStateOf<CatalogueVideo?>(null) }
+    var detailsVideo by remember { mutableStateOf<CatalogueVideo?>(null) }
+    val preferences = remember { context.getSharedPreferences("ia_tv_user_data", Context.MODE_PRIVATE) }
+    val watchlistIds = remember { mutableStateListOf<String>().apply { addAll(preferences.getStringSet("watchlist_ids", emptySet()) ?: emptySet()) } }
+    var continueId by remember { mutableStateOf(preferences.getString("continue_id", null)) }
     var playing by remember { mutableStateOf(false) }
     var downloads by remember { mutableStateOf(emptyList<DownloadEntry>()) }
     val player = remember { ExoPlayer.Builder(context).build() }
 
     fun play(video: CatalogueVideo) {
-        selected = video; playing = true
+        selected = video; detailsVideo = null; playing = true
+        continueId = video.identifier
+        preferences.edit().putString("continue_id", video.identifier).apply()
         player.setMediaItem(MediaItem.fromUri(video.url)); player.prepare(); player.playWhenReady = true
         message = "Loading " + video.title
     }
@@ -136,7 +142,7 @@ private fun IATvScreen() {
             play(CatalogueVideo(uri.lastPathSegment ?: "Offline video", "offline", uri.toString()))
         }
     }
-    val visible = videos.filter { it.title.contains(search, true) }
+    val visible = videos.filter { it.title.contains(search, true) && (tab != "My List" || watchlistIds.contains(it.identifier)) }
 
     Surface(Modifier.fillMaxSize(), color = BG) {
         Column(Modifier.fillMaxSize()) {
@@ -151,7 +157,7 @@ private fun IATvScreen() {
                 placeholder = { Text("Search movies and series...", color = MUTED) }, singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedTextColor = Color.White, focusedTextColor = Color.White, unfocusedBorderColor = Color(0xFF303A50), focusedBorderColor = GOLD))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Home", "Movies", "Web Series", "YouTube", "Sources", "Live TV", "Downloads").forEach { label ->
+                listOf("Home", "Movies", "Web Series", "Live TV", "My List", "YouTube", "Sources", "Downloads").forEach { label ->
                     FilterChip(selected = tab == label, onClick = {
                         tab = label; playing = false
                         if (label == "Home" || label == "Movies" || label == "Web Series") load(if (label == "Web Series") label else "Movies")
@@ -166,6 +172,23 @@ private fun IATvScreen() {
                 AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 Text(message, color = MUTED, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+            } else if (detailsVideo != null) {
+                val detail = detailsVideo!!
+                TextButton(onClick = { detailsVideo = null }, modifier = Modifier.padding(start = 8.dp)) { Text("‹ BACK TO IA TV") }
+                AsyncImage(model = detail.poster, contentDescription = detail.title, modifier = Modifier.fillMaxWidth().height(260.dp), contentScale = ContentScale.Crop)
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(detail.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                    Text((detail.year.ifBlank { "FREE TO WATCH" }) + "  •  AUTHORISED FREE SOURCE", color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Availability depends on the rights-cleared source. IA TV only plays titles supplied by authorised free catalogues.", color = MUTED, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { play(detail) }) { Text("▶ WATCH NOW") }
+                        OutlinedButton(onClick = {
+                            if (watchlistIds.contains(detail.identifier)) watchlistIds.remove(detail.identifier) else watchlistIds.add(detail.identifier)
+                            preferences.edit().putStringSet("watchlist_ids", watchlistIds.toSet()).apply()
+                        }) { Text(if (watchlistIds.contains(detail.identifier)) "✓ IN MY LIST" else "+ MY LIST") }
+                    }
+                    OutlinedButton(onClick = { enqueueDownload(context, detail); message = "Download started: " + detail.title }) { Text("↓ DOWNLOAD") }
+                }
             } else if (tab == "YouTube") {
                 Text("YOUTUBE MOVIES", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +456,7 @@ private fun IATvScreen() {
                             Column {
                                 Box(
                                     Modifier.fillMaxWidth().aspectRatio(0.70f)
-                                        .background(Color(0xFF242B40)).clickable { play(video) }
+                                        .background(Color(0xFF242B40)).clickable { detailsVideo = video }
                                 ) {
                                     if (video.poster.isNotBlank()) {
                                         AsyncImage(
@@ -473,10 +496,10 @@ private fun IATvScreen() {
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Button(
-                                        onClick = { play(video) },
+                                        onClick = { detailsVideo = video },
                                         modifier = Modifier.weight(1f).height(36.dp),
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                    ) { Text("▶ Play", fontSize = 10.sp, maxLines = 1) }
+                                    ) { Text("DETAILS", fontSize = 10.sp, maxLines = 1) }
                                     OutlinedButton(
                                         onClick = { enqueueDownload(context, video); message = "Download started: " + video.title },
                                         modifier = Modifier.weight(1f).height(36.dp),

@@ -95,10 +95,10 @@ private fun IATvScreen() {
     }
     fun load(type: String) {
         if (!online) { message = "Internet connect karke Refresh karein."; return }
-        loading = true; message = "Searching authorised, directly playable videos..."
+        loading = true; message = "Scanning connected authorised free-video catalogues..."
         scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { fetchArchiveCatalogue(type, category) } }
-            result.onSuccess { videos = it; message = if (it.isEmpty()) "Abhi playable public-domain titles nahi mile. Refresh karein." else it.size.toString() + " free titles ready." }
+            val result = withContext(Dispatchers.IO) { runCatching { fetchAuthorisedCatalogue(type, category) } }
+            result.onSuccess { videos = it; message = if (it.isEmpty()) "Connected catalogues par abhi compatible licensed videos nahi mile. Refresh karein." else it.size.toString() + " authorised free titles found." }
                 .onFailure { message = "Catalogue load failed: " + (it.message ?: "Network error") }
             loading = false
         }
@@ -207,14 +207,15 @@ private fun IATvScreen() {
                     enabled = online && !loading,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Text(if (loading) "SCANNING..." else "AUTO-SCAN AUTHORISED FREE MOVIES")
+                    Text(if (loading) "SCANNING SOURCES..." else "SCAN ALL CONNECTED FREE SOURCES")
                 }
                 Text(
                     "Auto-scan currently verifies public-domain / Creative Commons licence metadata and direct MP4 availability on Internet Archive. Other services are opened through their official apps or websites; IA TV does not scrape unknown or unauthorised servers.",
                     color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
                 val sources = listOf(
-                    Triple("Internet Archive", "Public-domain / Creative Commons videos; IA TV checks metadata and direct MP4 availability.", "https://archive.org/details/movies"),
+                    Triple("Internet Archive", "Public-domain / Creative Commons videos; IA TV checks licence metadata and direct MP4 availability.", "https://archive.org/details/movies"),
+                    Triple("Wikimedia Commons", "Free-licensed video files; IA TV checks licence metadata and supported MP4/WebM formats.", "https://commons.wikimedia.org/wiki/Category:Videos"),
                     Triple("YouTube", "Search official movie channels and free-to-watch uploads. Playback is handled by YouTube.", "https://www.youtube.com/results?search_query=official+free+full+movies"),
                     Triple("WAVES by Prasar Bharati", "Indian public broadcaster's digital platform; availability varies by title.", "https://wavespb.com/"),
                     Triple("MX Player", "Official movies and series service; catalogue and region availability may vary.", "https://www.mxplayer.in/"),
@@ -236,7 +237,7 @@ private fun IATvScreen() {
                     }
                     item {
                         Text("IMPORTANT", color = GOLD, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
-                        Text("Netflix, Prime Video, JioHotstar and other paid OTT services require their own authorised app/account or subscription. IA TV cannot copy their protected streams. Unknown third-party movie-server links are not automatically trusted or scraped.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        Text("Netflix, Prime Video, JioHotstar and other paid OTT services require their own authorised app/account or subscription. IA TV cannot copy protected streams. Unknown third-party movie-server links are not automatically trusted or scraped. YouTube search and playback remain inside the YouTube web player; downloads follow YouTube controls.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                     }
                 }
             } else if (tab == "Live TV") {
@@ -370,6 +371,47 @@ private fun IATvScreen() {
             if (!playing) Text("Public-domain / authorized videos only.", color = Color(0xFF8792A8), fontSize = 9.sp, modifier = Modifier.fillMaxWidth().padding(8.dp))
         }
     }
+}
+
+private suspend fun fetchAuthorisedCatalogue(type: String, category: String): List<CatalogueVideo> = coroutineScope {
+    // Scan supported, rights-cleared catalogue adapters concurrently. No unknown/piracy host scraping.
+    val archive = async(Dispatchers.IO) { runCatching { fetchArchiveCatalogue(type, category) }.getOrDefault(emptyList()) }
+    val commons = async(Dispatchers.IO) { runCatching { fetchWikimediaCatalogue(type, category) }.getOrDefault(emptyList()) }
+    (archive.await() + commons.await())
+        .distinctBy { it.url }
+        .sortedBy { it.title.lowercase() }
+        .take(60)
+}
+
+private suspend fun fetchWikimediaCatalogue(type: String, category: String): List<CatalogueVideo> {
+    val searchTerm = if (type == "Web Series") "filetype:video episode" else "filetype:video film"
+    val endpoint = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=" +
+        Uri.encode(searchTerm) + "&gsrlimit=40&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=500&format=json"
+    val root = JSONObject(httpGet(endpoint))
+    val pages = root.optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
+    val results = mutableListOf<CatalogueVideo>()
+    val keys = pages.keys()
+    while (keys.hasNext()) {
+        val page = pages.optJSONObject(keys.next()) ?: continue
+        val title = page.optString("title").removePrefix("File:")
+        val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
+        val mime = info.optString("mime")
+        val directUrl = info.optString("url")
+        if (!mime.startsWith("video/") || !(mime.contains("webm", true) || mime.contains("mp4", true))) continue
+        if (directUrl.isBlank()) continue
+        val metadata = info.optJSONObject("extmetadata") ?: continue
+        val license = metadata.optJSONObject("LicenseUrl")?.optString("value").orEmpty()
+        val licenseName = metadata.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
+        val rights = (license + " " + licenseName).lowercase()
+        if (!(rights.contains("creativecommons.org") || rights.contains("public domain") || rights.contains("cc0"))) continue
+        val searchable = (title + " " + metadata.optJSONObject("ImageDescription")?.optString("value").orEmpty()).replace(Regex("<[^>]*>"), " ")
+        if (category == "Bollywood" && !searchable.contains(Regex("hindi|bollywood", RegexOption.IGNORE_CASE))) continue
+        if (category == "Hollywood Hindi" && !(searchable.contains(Regex("hollywood|english|film", RegexOption.IGNORE_CASE)) && searchable.contains(Regex("hindi|dub", RegexOption.IGNORE_CASE)))) continue
+        if (category == "South Hindi" && !(searchable.contains(Regex("tamil|telugu|malayalam|kannada", RegexOption.IGNORE_CASE)) && searchable.contains(Regex("hindi|dub", RegexOption.IGNORE_CASE)))) continue
+        val thumb = info.optString("thumburl").ifBlank { "" }
+        results.add(CatalogueVideo(title, page.optString("pageid"), directUrl, "", thumb))
+    }
+    return results
 }
 
 private suspend fun fetchArchiveCatalogue(type: String, category: String): List<CatalogueVideo> = coroutineScope {

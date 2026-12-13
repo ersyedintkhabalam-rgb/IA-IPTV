@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IA TV Owner Studio</title>
+<style>
+body{margin:0;background:#080b16;color:#fff;font:16px Arial,sans-serif}main{max-width:760px;margin:35px auto;padding:22px}
+h1{color:#ffc247}section{background:#171d2e;padding:20px;border-radius:16px;margin:16px 0}
+input,select,textarea,button{box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:9px;border:1px solid #39435b;background:#0e1424;color:#fff}
+button{background:#ffc247;color:#101522;font-weight:bold;cursor:pointer}small{color:#aab3c7}#status{white-space:pre-wrap;color:#7fe0ac}
+</style><main><h1>IA TV Owner Studio</h1><p>Private upload dashboard for the IA TV owner.</p>
+<section><label>API Server URL</label><input id="server" placeholder="https://your-ia-tv-server.example.com">
+<label>Owner token</label><input id="token" type="password" placeholder="Set IA_TV_ADMIN_TOKEN on your server">
+<small>Use HTTPS. Never share this token with app users.</small></section>
+<section><form id="upload"><label>Movie / series title</label><input name="title" required>
+<label>Content type</label><select name="kind"><option>Movie</option><option>Web Series</option><option>Episode</option></select>
+<label>Language</label><input name="language" placeholder="Hindi, English, Tamil...">
+<label>Description</label><textarea name="description"></textarea>
+<label>Video file</label><input name="file" type="file" accept="video/*" required>
+<button>Upload and publish</button></form><p id="status"></p></section>
+<section><h2>Published catalogue</h2><button id="refresh" type="button">Refresh videos</button><div id="list"></div></section>
+<script>
+const $=id=>document.getElementById(id);
+const base=()=> $('server').value.trim().replace(/\/$/,'');
+$('upload').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;const data=new FormData(f);$('status').textContent='Uploading… keep this page open.';try{const r=await fetch(base()+'/api/admin/videos',{method:'POST',headers:{'X-IA-TV-Admin-Token':$('token').value},body:data});const j=await r.json();if(!r.ok)throw Error(j.detail||r.statusText);$('status').textContent='Published successfully: '+j.id;f.reset();load()}catch(err){$('status').textContent='Upload failed: '+err.message}};
+async function load(){try{const r=await fetch(base()+'/api/videos');if(!r.ok)throw Error('Could not load catalogue');const a=await r.json();$('list').innerHTML=a.map(v=>'<p>'+v.title+' — '+v.kind+'</p>').join('')||'<small>No published videos yet.</small>'}catch(e){$('list').textContent=e.message}}
+$('refresh').onclick=load;
+</script></main></html>

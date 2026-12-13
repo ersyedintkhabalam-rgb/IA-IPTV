@@ -1,136 +1,55 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>IA IPTV — IA TECHNOLOGY</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--line:#26354b;--muted:#9aabc2;--accent:#22c55e}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fb;font:15px system-ui,Segoe UI,Arial,sans-serif}
-    header{padding:22px max(20px,calc((100% - 1180px)/2));background:#101a2a;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
-    .logo{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#06210f;font-weight:900;font-size:20px}
-    h1{font-size:21px;margin:0}header p{margin:3px 0 0;color:var(--muted);font-size:13px}
-    main{max-width:1180px;margin:26px auto;padding:0 18px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,1fr);gap:20px}
-    .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
-    .screen{background:#05080e;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
-    video{width:100%;height:100%;background:#000} .empty{text-align:center;color:var(--muted);padding:24px}
-    .empty strong{display:block;color:#fff;font-size:18px;margin-bottom:8px}
-    .bar{display:flex;gap:10px;align-items:center;margin:15px 0;flex-wrap:wrap}
-    input,button{border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:#0d1727;color:#fff;font:inherit}
-    input{min-width:0;flex:1}button{cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#06210f;border-color:var(--accent);font-weight:700}
-    h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
-    #channels{display:grid;gap:8px;max-height:490px;overflow:auto}
-    .channel{width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}
-    .channel small{color:var(--muted)}.notice{margin-top:16px;padding:12px;border-radius:10px;background:#0d1727;color:var(--muted);font-size:12px;line-height:1.5}
-    footer{text-align:center;color:var(--muted);padding:10px 18px 30px;font-size:12px}
-    @media(max-width:760px){main{grid-template-columns:1fr;margin:16px auto}header{padding:16px 18px}}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220"><meta name="description" content="IA IPTV player for authorized public TV streams.">
+<link rel="manifest" href="./manifest.webmanifest"><title>IA IPTV — IA TECHNOLOGY</title>
+<style>
+:root{color-scheme:dark;--bg:#09111f;--panel:#121e30;--line:#26374e;--muted:#9aabc2;--green:#22c55e;--blue:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#14253c 0,#09111f 55%);color:#f5f7fb;font:15px system-ui,Segoe UI,Arial,sans-serif}
+header{padding:18px max(18px,calc((100% - 1200px)/2));background:#0d192a;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:13px;position:sticky;top:0;z-index:2}
+.logo{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#05200e;font-weight:900;font-size:20px}h1{font-size:21px;margin:0}header p{margin:3px 0 0;color:var(--muted);font-size:12px}
+main{max-width:1200px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,1fr);gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;min-width:0}.screen{background:#02060b;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+video{width:100%;height:100%;background:#000}.empty{text-align:center;color:var(--muted);padding:24px}.empty strong{display:block;color:white;font-size:19px;margin-bottom:8px}
+h2{font-size:17px;margin:0 0 12px}.bar{display:flex;gap:8px;align-items:center;margin:13px 0;flex-wrap:wrap}
+input,button{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#0b1626;color:#fff;font:inherit}input{min-width:0;flex:1}button{cursor:pointer}button:hover{border-color:var(--green)}button.primary{background:var(--green);border-color:var(--green);color:#05200e;font-weight:750}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 14px}.tabs button{font-size:12px;padding:8px 10px}.tabs button[aria-pressed=true]{border-color:var(--green);background:#123622}
+#channels{display:grid;gap:8px;max-height:540px;overflow:auto}.channel{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px}.channel .info{min-width:0}.channel b{display:block;font-size:14px}.channel small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.channel .tag{font-size:10px;color:#a7f3d0;border:1px solid #28583d;border-radius:20px;padding:4px 7px;white-space:nowrap}
+.notice{margin-top:14px;padding:11px;border-radius:10px;background:#0b1626;color:var(--muted);font-size:12px;line-height:1.5}.muted{color:var(--muted);font-size:12px}footer{text-align:center;color:var(--muted);padding:12px 16px 30px;font-size:12px}
+@media(max-width:800px){main{grid-template-columns:1fr;margin:12px auto}header{padding:13px 16px}.panel{padding:14px}#channels{max-height:420px}}
+</style>
 </head>
 <body>
-<header><div class="logo">IA</div><div><h1>IA IPTV</h1><p>IA TECHNOLOGY · Authorized public TV streams</p></div></header>
+<header><div class="logo">IA</div><div><h1>IA IPTV</h1><p>IA TECHNOLOGY · Authorized TV player</p></div></header>
 <main>
-  <section class="panel">
-    <h2 id="nowPlaying">Select a channel</h2>
-    <div class="screen" id="screen">
-      <div class="empty"><strong>Welcome to IA IPTV</strong>Choose an authorized channel from the list to start playback.</div>
-      <video id="player" controls playsinline hidden></video>
-    </div>
-    <div class="bar">
-      <button class="primary" id="reload">Reload playlist</button>
-      <span class="muted" id="status" role="status">Loading playlist…</span>
-    </div>
-    <div class="notice">Only use streams that you own or are explicitly authorized to redistribute and view. Some HLS streams may be blocked by their broadcaster's website or regional rules.</div>
-  </section>
-  <aside class="panel">
-    <h2>Live channels</h2>
-    <div class="bar"><input id="search" type="search" placeholder="Search channels…" aria-label="Search channels"></div>
-    <div id="channels"><p class="muted">Reading index.m3u…</p></div>
-    <p class="muted" id="count"></p>
-  </aside>
+<section class="panel">
+<h2 id="nowPlaying">Welcome to IA IPTV</h2>
+<div class="screen"><div class="empty" id="empty"><strong>Your TV, organized.</strong>Choose an authorized stream or open a broadcaster's official live page.</div><video id="player" controls playsinline hidden></video></div>
+<div class="bar"><button class="primary" id="reload">Reload playlists</button><button id="stop">Stop playback</button><span class="muted" id="status" role="status">Loading channels…</span></div>
+<div class="notice">IA IPTV is a player and directory, not a TV broadcaster. Official-page entries open the broadcaster's own website. Direct playback requires a stream URL you are authorized to use. Availability and regional restrictions are controlled by each broadcaster.</div>
+</section>
+<aside class="panel">
+<h2>Channel directory</h2>
+<input id="search" type="search" placeholder="Search channels…" aria-label="Search channels">
+<div class="tabs" id="tabs"><button data-filter="all" aria-pressed="true">All</button><button data-filter="favorites" aria-pressed="false">★ Favourites</button><button data-filter="playlist" aria-pressed="false">My playlist</button><button data-filter="official" aria-pressed="false">Official sites</button></div>
+<div id="channels"><p class="muted">Loading…</p></div><p class="muted" id="count"></p>
+</aside>
 </main>
-<footer>© IA TECHNOLOGY · IA IPTV</footer>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<footer>© IA TECHNOLOGY · IA IPTV · Respect broadcaster rights and regional availability.</footer>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17"></script>
 <script>
-  const list = document.getElementById('channels');
-  const statusText = document.getElementById('status');
-  const search = document.getElementById('search');
-  const video = document.getElementById('player');
-  const nowPlaying = document.getElementById('nowPlaying');
-  let channels = [], hls = null;
-
-  function parseM3U(source) {
-    const lines = source.split(/\r?\n/);
-    const result = [];
-    let pending = null;
-    for (const raw of lines) {
-      const line = raw.trim();
-      if (!line) continue;
-      if (line.startsWith('#EXTINF:')) {
-        const name = line.split(',').slice(1).join(',').trim() || 'Unnamed channel';
-        const group = (line.match(/group-title="([^"]*)"/i) || [,'Other'])[1];
-        pending = {name, group};
-      } else if (!line.startsWith('#') && pending) {
-        result.push({...pending, url: line});
-        pending = null;
-      }
-    }
-    return result;
-  }
-
-  function render() {
-    const term = search.value.trim().toLowerCase();
-    const filtered = channels.filter(c => (c.name + ' ' + c.group).toLowerCase().includes(term));
-    list.replaceChildren();
-    if (!filtered.length) {
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = channels.length ? 'No matching channels.' : 'No channels have been added yet. Add authorized stream URLs to index.m3u.';
-      list.append(p);
-    }
-    for (const channel of filtered) {
-      const button = document.createElement('button');
-      button.className = 'channel';
-      const name = document.createElement('span'); name.textContent = channel.name;
-      const group = document.createElement('small'); group.textContent = channel.group;
-      button.append(name, group);
-      button.addEventListener('click', () => play(channel));
-      list.append(button);
-    }
-    document.getElementById('count').textContent = channels.length + ' channel(s) in playlist';
-  }
-
-  function play(channel) {
-    if (hls) { hls.destroy(); hls = null; }
-    video.hidden = false;
-    document.querySelector('.empty')?.remove();
-    nowPlaying.textContent = channel.name;
-    video.pause(); video.removeAttribute('src'); video.load();
-    if (window.Hls && Hls.isSupported() && /\.m3u8($|\?)/i.test(channel.url)) {
-      hls = new Hls(); hls.loadSource(channel.url); hls.attachMedia(video);
-      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) statusText.textContent = 'Stream could not be played. Check URL or broadcaster restrictions.'; });
-    } else {
-      video.src = channel.url;
-    }
-    video.play().catch(() => { statusText.textContent = 'Press Play in the video controls. Playback may require a supported stream.'; });
-  }
-
-  async function loadPlaylist() {
-    statusText.textContent = 'Loading index.m3u…';
-    try {
-      const response = await fetch('./index.m3u', {cache:'no-store'});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      channels = parseM3U(await response.text());
-      render();
-      statusText.textContent = channels.length ? 'Playlist loaded.' : 'Playlist is ready; no stream URLs have been added yet.';
-    } catch (error) {
-      channels = []; render();
-      statusText.textContent = 'Could not load playlist. Open this site through a web server (not file://).';
-    }
-  }
-  search.addEventListener('input', render);
-  document.getElementById('reload').addEventListener('click', loadPlaylist);
-  loadPlaylist();
+const $=id=>document.getElementById(id), list=$('channels'), video=$('player');
+let playlist=[],official=[],filter='all',hls=null,favs=new Set(JSON.parse(localStorage.getItem('iaiptv-favs')||'[]'));
+function parseM3U(src){let out=[],pending=null;for(const raw of src.split(/\r?\n/)){const line=raw.trim();if(line.startsWith('#EXTINF:')){pending={name:line.split(',').slice(1).join(',').trim()||'Unnamed channel',group:(line.match(/group-title="([^"]*)"/i)||[,'Other'])[1]};}else if(line&&!line.startsWith('#')&&pending){out.push({...pending,url:line,type:'stream',id:'m3u:'+line});pending=null;}}return out;}
+function allItems(){return [...official.map(x=>({...x,type:'official',id:'official:'+x.url})),...playlist];}
+function render(){const term=$('search').value.trim().toLowerCase();let items=allItems().filter(x=>(x.name+' '+(x.group||'')).toLowerCase().includes(term));if(filter==='favorites')items=items.filter(x=>favs.has(x.id));if(filter==='playlist')items=items.filter(x=>x.type==='stream');if(filter==='official')items=items.filter(x=>x.type==='official');list.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='No channels found. Add authorized stream URLs to index.m3u or use the official broadcaster links.';list.append(p);}
+for(const c of items){const b=document.createElement('button');b.className='channel';const info=document.createElement('span');info.className='info';const name=document.createElement('b');name.textContent=c.name;const sub=document.createElement('small');sub.textContent=(c.group||'Official broadcaster')+' · '+(c.type==='official'?'Official website':'Playlist stream');info.append(name,sub);const right=document.createElement('span');right.style.display='flex';right.style.alignItems='center';right.style.gap='7px';const star=document.createElement('span');star.textContent=favs.has(c.id)?'★':'☆';star.title='Toggle favourite';star.style.fontSize='19px';star.addEventListener('click',e=>{e.stopPropagation();favs.has(c.id)?favs.delete(c.id):favs.add(c.id);localStorage.setItem('iaiptv-favs',JSON.stringify([...favs]));render();});const tag=document.createElement('span');tag.className='tag';tag.textContent=c.type==='official'?'OPEN SITE':'PLAY';right.append(star,tag);b.append(info,right);b.addEventListener('click',()=>c.type==='official'?window.open(c.url,'_blank','noopener,noreferrer'):play(c));list.append(b);}
+$('count').textContent=items.length+' channel(s) shown · '+playlist.length+' playlist stream(s)';}
+function stop(){if(hls){hls.destroy();hls=null;}video.pause();video.removeAttribute('src');video.load();video.hidden=true;$('empty').hidden=false;}
+function play(c){if(hls){hls.destroy();hls=null;}$('empty').hidden=true;video.hidden=false;$('nowPlaying').textContent=c.name;video.pause();video.removeAttribute('src');video.load();if(window.Hls&&Hls.isSupported()&&/\.m3u8($|\?)/i.test(c.url)){hls=new Hls();hls.loadSource(c.url);hls.attachMedia(video);hls.on(Hls.Events.ERROR,(_,d)=>{if(d.fatal)$('status').textContent='Stream error. Check link, CORS and regional availability.';});}else{video.src=c.url;}video.play().then(()=>$('status').textContent='Playing: '+c.name).catch(()=>$('status').textContent='Press Play. Browser may not support this stream.');}
+async function load(){ $('status').textContent='Loading…';try{const [m,o]=await Promise.all([fetch('./index.m3u',{cache:'no-store'}),fetch('./channels/official.json',{cache:'no-store'})]);if(!m.ok||!o.ok)throw Error('Could not load channel files');playlist=parseM3U(await m.text());official=await o.json();render();$('status').textContent='Channel directory ready.';}catch(e){playlist=[];official=[];render();$('status').textContent='Could not load channel files. Use the hosted website, not file://.';}}
+$('search').addEventListener('input',render);$('reload').addEventListener('click',load);$('stop').addEventListener('click',()=>{stop();$('status').textContent='Playback stopped.';});$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;filter=b.dataset.filter;for(const x of $('tabs').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));render();});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));load();
 </script>
-</body>
-</html>
+</body></html>
